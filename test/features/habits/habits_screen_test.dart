@@ -153,5 +153,102 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pump(Duration.zero);
     });
+
+    testWidgets('editing a habit updates it in place rather than duplicating',
+        (tester) async {
+      final db = _createMemoryDb();
+      final fakeTasks = FakeTasks();
+      final now = DateTime.now();
+
+      await db.into(db.habits).insert(
+            HabitsCompanion.insert(
+              id: const Value('h-edit'),
+              name: 'Old name',
+              weekdays: const Value('12345'),
+              startDate: DateTime(now.year, now.month, now.day),
+            ),
+          );
+
+      await tester.pumpWidget(_buildTestApp(db: db, fakeTasks: fakeTasks));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Old name'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Edit habit'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit habit'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'New name');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('New name'), findsOneWidget);
+      expect(find.text('Old name'), findsNothing);
+      // Only a single habit card exists (updated in place, not duplicated).
+      expect(find.byType(Card), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(Duration.zero);
+    });
+
+    testWidgets(
+        'archiving removes habit from default list and preserves it in archived view',
+        (tester) async {
+      final db = _createMemoryDb();
+      final fakeTasks = FakeTasks();
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+
+      await db.into(db.habits).insert(
+            HabitsCompanion.insert(
+              id: const Value('h-archive'),
+              name: 'Evening journal',
+              startDate: today,
+            ),
+          );
+
+      await tester.pumpWidget(_buildTestApp(db: db, fakeTasks: fakeTasks));
+      await tester.pumpAndSettle();
+
+      // Mark today done so the habit has recorded history before archiving.
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      expect(find.text('Streak: 1  •  Level 1'), findsOneWidget);
+
+      // Tap Archive and confirm in the dialog.
+      await tester.tap(find.byTooltip('Archive habit'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          "Archive this habit? It'll stop showing up, but its history is kept.",
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Archive'));
+      await tester.pumpAndSettle();
+
+      // Removed from default active list.
+      expect(find.text('Evening journal'), findsNothing);
+      expect(find.text('No habits yet. Tap + to add one.'), findsOneWidget);
+
+      // Switch to Archived view: appears read-only (no Checkbox) with stats intact.
+      await tester.tap(find.text('Archived'));
+      await tester.pumpAndSettle();
+      expect(find.text('Evening journal'), findsOneWidget);
+      expect(find.byType(Checkbox), findsNothing);
+      expect(
+        find.text('Streak: 1  •  Level 1  •  Total: 1'),
+        findsOneWidget,
+      );
+
+      // History detail screen still opens with completion intact.
+      await tester.tap(find.text('Evening journal'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HabitDetailScreen), findsOneWidget);
+      expect(find.text('Completed: 1  •  Missed: 0  •  Rest: 0'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(Duration.zero);
+    });
   });
 }

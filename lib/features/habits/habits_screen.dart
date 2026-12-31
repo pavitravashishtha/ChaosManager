@@ -20,6 +20,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
   final Set<String> _ensuredDayKeys = {};
   Timer? _dayCheckTimer;
   DateTime _lastSeenDay = DateTime.now();
+  bool _showArchived = false;
 
   @override
   void initState() {
@@ -62,9 +63,9 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
   }
 
   Future<void> _showAddHabitDialog() async {
-    final result = await showDialog<_NewHabitInput>(
+    final result = await showDialog<_HabitFormInput>(
       context: context,
-      builder: (context) => const _AddHabitDialog(),
+      builder: (context) => const _HabitFormDialog(),
     );
     if (result == null || !mounted) return;
 
@@ -74,21 +75,79 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         );
   }
 
+  Future<void> _showEditHabitDialog(Habit habit) async {
+    final result = await showDialog<_HabitFormInput>(
+      context: context,
+      builder: (context) => _HabitFormDialog(initialHabit: habit),
+    );
+    if (result == null || !mounted) return;
+
+    await ref.read(habitsRepositoryProvider).updateHabit(
+          habit.id,
+          name: result.name,
+          weekdays: result.weekdays,
+        );
+  }
+
+  Future<void> _confirmArchiveHabit(Habit habit) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Archive habit'),
+        content: const Text(
+          "Archive this habit? It'll stop showing up, but its history is kept.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Archive'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    await ref.read(habitsRepositoryProvider).archiveHabit(habit.id);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final habitsAsync = ref.watch(habitsStreamProvider);
+    final habitsAsync = _showArchived
+        ? ref.watch(archivedHabitsStreamProvider)
+        : ref.watch(habitsStreamProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Habits')),
+      appBar: AppBar(
+        title: Text(_showArchived ? 'Archived habits' : 'Habits'),
+        actions: [
+          TextButton.icon(
+            onPressed: () => setState(() => _showArchived = !_showArchived),
+            icon: Icon(
+              _showArchived ? Icons.list : Icons.archive_outlined,
+            ),
+            label: Text(_showArchived ? 'Active' : 'Archived'),
+          ),
+        ],
+      ),
       body: habitsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(child: Text('Error loading habits: $error')),
         data: (habits) {
-          _ensureTodayForHabits(habits, DateTime.now());
+          if (!_showArchived) {
+            _ensureTodayForHabits(habits, DateTime.now());
+          }
 
           if (habits.isEmpty) {
-            return const Center(
-              child: Text('No habits yet. Tap + to add one.'),
+            return Center(
+              child: Text(
+                _showArchived
+                    ? 'No archived habits.'
+                    : 'No habits yet. Tap + to add one.',
+              ),
             );
           }
 
@@ -97,24 +156,40 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
             itemCount: habits.length,
             separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (context, index) {
-              return _HabitTile(habit: habits[index]);
+              final habit = habits[index];
+              if (_showArchived) {
+                return _ArchivedHabitTile(habit: habit);
+              }
+              return _HabitTile(
+                habit: habit,
+                onEdit: () => _showEditHabitDialog(habit),
+                onArchive: () => _confirmArchiveHabit(habit),
+              );
             },
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _showAddHabitDialog,
-        tooltip: 'Add habit',
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: _showArchived
+          ? null
+          : FloatingActionButton(
+              onPressed: _showAddHabitDialog,
+              tooltip: 'Add habit',
+              child: const Icon(Icons.add),
+            ),
     );
   }
 }
 
 class _HabitTile extends ConsumerWidget {
-  const _HabitTile({required this.habit});
+  const _HabitTile({
+    required this.habit,
+    required this.onEdit,
+    required this.onArchive,
+  });
 
   final Habit habit;
+  final VoidCallback onEdit;
+  final VoidCallback onArchive;
 
   bool _isSameCalendarDay(DateTime? a, DateTime b) {
     if (a == null) return false;
@@ -164,30 +239,96 @@ class _HabitTile extends ConsumerWidget {
               ? 'Streak: $streak  •  Level $level'
               : 'Rest day  •  Streak: $streak  •  Level $level',
         ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.edit_outlined),
+              tooltip: 'Edit habit',
+              onPressed: onEdit,
+            ),
+            IconButton(
+              icon: const Icon(Icons.archive_outlined),
+              tooltip: 'Archive habit',
+              onPressed: onArchive,
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _NewHabitInput {
-  const _NewHabitInput({required this.name, required this.weekdays});
+class _ArchivedHabitTile extends ConsumerWidget {
+  const _ArchivedHabitTile({required this.habit});
+
+  final Habit habit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tasks = ref.watch(habitTasksStreamProvider(habit.id)).asData?.value ??
+        const <TaskItem>[];
+    final anchor = habit.endDate ?? DateTime.now();
+    final stats = habitStatsFor(habit, tasks, now: anchor);
+
+    return Card(
+      child: ListTile(
+        title: Text(habit.name),
+        subtitle: Text(
+          'Streak: ${stats.streak}  •  Level ${stats.level}  •  '
+          'Total: ${stats.totalDone}',
+        ),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => HabitDetailScreen(habit: habit),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HabitFormInput {
+  const _HabitFormInput({required this.name, required this.weekdays});
 
   final String name;
   final String weekdays;
 }
 
-class _AddHabitDialog extends StatefulWidget {
-  const _AddHabitDialog();
+class _HabitFormDialog extends StatefulWidget {
+  const _HabitFormDialog({this.initialHabit});
+
+  final Habit? initialHabit;
 
   @override
-  State<_AddHabitDialog> createState() => _AddHabitDialogState();
+  State<_HabitFormDialog> createState() => _HabitFormDialogState();
 }
 
-class _AddHabitDialogState extends State<_AddHabitDialog> {
-  final _nameController = TextEditingController();
-  final Set<int> _selectedWeekdays = {1, 2, 3, 4, 5, 6, 7};
+class _HabitFormDialogState extends State<_HabitFormDialog> {
+  late final TextEditingController _nameController;
+  late final Set<int> _selectedWeekdays;
 
   static const _dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  bool get _isEditing => widget.initialHabit != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialHabit;
+    _nameController = TextEditingController(text: initial?.name ?? '');
+    if (initial == null) {
+      _selectedWeekdays = {1, 2, 3, 4, 5, 6, 7};
+    } else {
+      final parsed = <int>{};
+      for (var day = 1; day <= 7; day++) {
+        if (initial.weekdays.contains(day.toString())) {
+          parsed.add(day);
+        }
+      }
+      _selectedWeekdays = parsed.isEmpty ? {1, 2, 3, 4, 5, 6, 7} : parsed;
+    }
+  }
 
   @override
   void dispose() {
@@ -201,13 +342,13 @@ class _AddHabitDialogState extends State<_AddHabitDialog> {
 
     final sorted = _selectedWeekdays.toList()..sort();
     final weekdays = sorted.join();
-    Navigator.of(context).pop(_NewHabitInput(name: name, weekdays: weekdays));
+    Navigator.of(context).pop(_HabitFormInput(name: name, weekdays: weekdays));
   }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Add habit'),
+      title: Text(_isEditing ? 'Edit habit' : 'Add habit'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -252,7 +393,7 @@ class _AddHabitDialogState extends State<_AddHabitDialog> {
         ),
         FilledButton(
           onPressed: _submit,
-          child: const Text('Add'),
+          child: Text(_isEditing ? 'Save' : 'Add'),
         ),
       ],
     );
