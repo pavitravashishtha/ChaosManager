@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../contracts/task_contract.dart';
 import '../../data/database.dart';
+import 'habit_detail_screen.dart';
 import 'habits_repository.dart';
-import 'streak_logic.dart';
 
 class HabitsScreen extends ConsumerStatefulWidget {
   const HabitsScreen({super.key});
@@ -124,13 +124,9 @@ class _HabitTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tasksAsync = ref.watch(habitTasksStreamProvider(habit.id));
-    final completionDatesAsync =
-        ref.watch(habitCompletionDatesProvider(habit.id));
     final now = DateTime.now();
 
     final tasks = tasksAsync.asData?.value ?? const <TaskItem>[];
-    final completionDates =
-        completionDatesAsync.asData?.value ?? const <DateTime>[];
 
     TaskItem? todayTask;
     for (final task in tasks) {
@@ -140,13 +136,9 @@ class _HabitTile extends ConsumerWidget {
       }
     }
 
-    final totalDone = tasks.where((t) => t.done).length;
-    final streak = calculateCurrentStreak(
-      completionDates,
-      restDays: restDaysForHabit(habit, completionDates, now: now),
-      now: now,
-    );
-    final level = calculateLevel(totalDone);
+    final stats = habitStatsFor(habit, tasks, now: now);
+    final streak = stats.streak;
+    final level = stats.level;
     final dueToday = ref.read(habitsRepositoryProvider).isDueOn(habit, now);
 
     return Card(
@@ -162,6 +154,11 @@ class _HabitTile extends ConsumerWidget {
                 },
         ),
         title: Text(habit.name),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => HabitDetailScreen(habit: habit),
+          ),
+        ),
         subtitle: Text(
           dueToday
               ? 'Streak: $streak  •  Level $level'

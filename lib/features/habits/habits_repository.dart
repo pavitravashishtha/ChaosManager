@@ -5,6 +5,7 @@ import '../../contracts/task_contract.dart';
 import '../../contracts/task_provider.dart';
 import '../../data/database.dart';
 import '../../data/database_provider.dart';
+import 'streak_logic.dart';
 
 DateTime _dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
 
@@ -161,4 +162,88 @@ List<DateTime> restDaysForHabit(
     cursor = DateTime(cursor.year, cursor.month, cursor.day + 1);
   }
   return restDays;
+}
+
+/// Current streak, level, and lifetime completion count for a habit.
+typedef HabitStats = ({int streak, int level, int totalDone});
+
+/// Computes [HabitStats] for [habit] from its task instances.
+HabitStats habitStatsFor(
+  Habit habit,
+  List<TaskItem> tasks, {
+  DateTime? now,
+}) {
+  final at = now ?? DateTime.now();
+  final completions = tasks
+      .where((t) => t.done && t.date != null)
+      .map((t) => t.date!)
+      .toList();
+  final streak = calculateCurrentStreak(
+    completions,
+    restDays: restDaysForHabit(habit, completions, now: at),
+    now: at,
+  );
+  return (
+    streak: streak,
+    level: calculateLevel(completions.length),
+    totalDone: completions.length,
+  );
+}
+
+/// Status of one calendar day in a habit's history.
+enum HabitDayStatus { completed, missed, rest, pending }
+
+class HabitDay {
+  const HabitDay(this.date, this.status);
+
+  final DateTime date;
+  final HabitDayStatus status;
+}
+
+/// Builds a day-by-day history for [habit], oldest first.
+///
+/// Covers the last [maxDays] days ending today (or at the habit's `endDate`
+/// if earlier), but never before `startDate`. Rest days come from
+/// [restDaysForHabit]. Today, if not yet completed and not a rest day, is
+/// [HabitDayStatus.pending] rather than missed.
+List<HabitDay> buildHabitHistory(
+  Habit habit,
+  List<DateTime> completionDates, {
+  DateTime? now,
+  int maxDays = 90,
+}) {
+  final today = _dateOnly(now ?? DateTime.now());
+  var last = today;
+  if (habit.endDate != null) {
+    final end = _dateOnly(habit.endDate!);
+    if (end.isBefore(last)) last = end;
+  }
+  final windowStart = DateTime(last.year, last.month, last.day - (maxDays - 1));
+  final start = _dateOnly(habit.startDate);
+  final first = start.isAfter(windowStart) ? start : windowStart;
+  if (first.isAfter(last)) return const [];
+
+  final completed = completionDates.map(_dateOnly).toSet();
+  // Seeding with `first` makes restDaysForHabit cover the whole window.
+  final rest = restDaysForHabit(habit, [first, ...completionDates], now: last)
+      .map(_dateOnly)
+      .toSet();
+
+  final days = <HabitDay>[];
+  for (var d = first;
+      !d.isAfter(last);
+      d = DateTime(d.year, d.month, d.day + 1)) {
+    final HabitDayStatus status;
+    if (completed.contains(d)) {
+      status = HabitDayStatus.completed;
+    } else if (rest.contains(d)) {
+      status = HabitDayStatus.rest;
+    } else if (d == today) {
+      status = HabitDayStatus.pending;
+    } else {
+      status = HabitDayStatus.missed;
+    }
+    days.add(HabitDay(d, status));
+  }
+  return days;
 }
