@@ -1,33 +1,81 @@
-/// Pure streak and level calculations for habits.
-///
-/// Dates are normalized to calendar dates (year, month, day) in UTC so time of
-/// day and daylight saving transitions never affect day-by-day comparisons.
-DateTime _dateOnly(DateTime date) =>
-    DateTime.utc(date.year, date.month, date.day);
+// Pure streak and level calculations for habits.
 
-/// Returns the current consecutive-day streak counting backward from [today]
-/// (which defaults to `DateTime.now()`).
+/// Maps [dateTime] to its UTC midnight habit-day given [dayStartHour] (0–23).
 ///
-/// A day listed in [restDays] does not break the streak even if there is no
-/// completion on that day. Uncompleted rest days preserve the streak without
-/// adding to the completed-day count; completing a habit on a rest day still
-/// counts as a completed day.
+/// Timestamps before [dayStartHour] belong to the previous habit-day; using UTC
+/// midnight for the bucket prevents daylight saving shifts during day math.
+DateTime _habitDay(DateTime dateTime, int dayStartHour) {
+  final calendarDate = DateTime.utc(dateTime.year, dateTime.month, dateTime.day);
+  if (dateTime.hour < dayStartHour) {
+    return calendarDate.subtract(const Duration(days: 1));
+  }
+  return calendarDate;
+}
+
+/// Returns the current consecutive-day streak counting backward from the active
+/// anchor habit-day derived from [now] (defaults to `DateTime.now()`).
+///
+/// - [dayStartHour] (0–23, default `0`) defines the hour a new habit-day
+///   begins. Any timestamp before [dayStartHour] belongs to the previous
+///   habit-day. All comparisons (completions, [restDays], and [now]) use this
+///   same habit-day bucketing.
+/// - [graceHours] (default `8`) defines how many hours after a habit-day's
+///   rollover boundary the new habit-day is not yet treated as a streak-
+///   breaking miss. Within `[0, graceHours)` of rollover, if the current
+///   habit-day has no completion yet, the previous habit-day is used as the
+///   anchor; if the current habit-day is already completed, it counts
+///   immediately.
+/// - A habit-day listed in [restDays] does not break the streak even if there
+///   is no completion on that day. Uncompleted rest days preserve the streak
+///   without adding to the completed-day count; completing a habit on a rest
+///   day still counts as a completed day.
 int calculateCurrentStreak(
   List<DateTime> completionDates, {
   List<DateTime> restDays = const [],
-  DateTime? today,
+  DateTime? now,
+  int dayStartHour = 0,
+  int graceHours = 8,
 }) {
+  RangeError.checkValueInInterval(dayStartHour, 0, 23, 'dayStartHour');
+  RangeError.checkNotNegative(graceHours, 'graceHours');
+
   if (completionDates.isEmpty) {
     return 0;
   }
 
-  final completedSet = completionDates.map(_dateOnly).toSet();
-  final restSet = restDays.map(_dateOnly).toSet();
+  final completedSet = completionDates
+      .map((date) => _habitDay(date, dayStartHour))
+      .toSet();
+  final restSet = restDays
+      .map((date) => _habitDay(date, dayStartHour))
+      .toSet();
   final earliestCompletion = completedSet.reduce(
     (earliest, date) => date.isBefore(earliest) ? date : earliest,
   );
 
-  var cursor = _dateOnly(today ?? DateTime.now());
+  final effectiveNow = now ?? DateTime.now();
+  final currentHabitDay = _habitDay(effectiveNow, dayStartHour);
+  final currentHabitDayStart = effectiveNow.isUtc
+      ? DateTime.utc(
+          currentHabitDay.year,
+          currentHabitDay.month,
+          currentHabitDay.day,
+          dayStartHour,
+        )
+      : DateTime(
+          currentHabitDay.year,
+          currentHabitDay.month,
+          currentHabitDay.day,
+          dayStartHour,
+        );
+
+  final inGraceWindow =
+      effectiveNow.difference(currentHabitDayStart) <
+      Duration(hours: graceHours);
+
+  var cursor = inGraceWindow && !completedSet.contains(currentHabitDay)
+      ? currentHabitDay.subtract(const Duration(days: 1))
+      : currentHabitDay;
   var streak = 0;
 
   while (!cursor.isBefore(earliestCompletion)) {
