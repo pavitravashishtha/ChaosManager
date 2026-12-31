@@ -1308,8 +1308,35 @@ class $TaskTagsTable extends TaskTags with TableInfo<$TaskTagsTable, TaskTag> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
   @override
-  List<GeneratedColumn> get $columns => [taskId, tagId];
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now().toUtc(),
+  );
+  static const VerificationMeta _deletedMeta = const VerificationMeta(
+    'deleted',
+  );
+  @override
+  late final GeneratedColumn<bool> deleted = GeneratedColumn<bool>(
+    'deleted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("deleted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [taskId, tagId, updatedAt, deleted];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1338,6 +1365,18 @@ class $TaskTagsTable extends TaskTags with TableInfo<$TaskTagsTable, TaskTag> {
     } else if (isInserting) {
       context.missing(_tagIdMeta);
     }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted')) {
+      context.handle(
+        _deletedMeta,
+        deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta),
+      );
+    }
     return context;
   }
 
@@ -1355,6 +1394,14 @@ class $TaskTagsTable extends TaskTags with TableInfo<$TaskTagsTable, TaskTag> {
         DriftSqlType.string,
         data['${effectivePrefix}tag_id'],
       )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}deleted'],
+      )!,
     );
   }
 
@@ -1367,17 +1414,31 @@ class $TaskTagsTable extends TaskTags with TableInfo<$TaskTagsTable, TaskTag> {
 class TaskTag extends DataClass implements Insertable<TaskTag> {
   final String taskId;
   final String tagId;
-  const TaskTag({required this.taskId, required this.tagId});
+  final DateTime updatedAt;
+  final bool deleted;
+  const TaskTag({
+    required this.taskId,
+    required this.tagId,
+    required this.updatedAt,
+    required this.deleted,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['task_id'] = Variable<String>(taskId);
     map['tag_id'] = Variable<String>(tagId);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['deleted'] = Variable<bool>(deleted);
     return map;
   }
 
   TaskTagsCompanion toCompanion(bool nullToAbsent) {
-    return TaskTagsCompanion(taskId: Value(taskId), tagId: Value(tagId));
+    return TaskTagsCompanion(
+      taskId: Value(taskId),
+      tagId: Value(tagId),
+      updatedAt: Value(updatedAt),
+      deleted: Value(deleted),
+    );
   }
 
   factory TaskTag.fromJson(
@@ -1388,6 +1449,8 @@ class TaskTag extends DataClass implements Insertable<TaskTag> {
     return TaskTag(
       taskId: serializer.fromJson<String>(json['taskId']),
       tagId: serializer.fromJson<String>(json['tagId']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deleted: serializer.fromJson<bool>(json['deleted']),
     );
   }
   @override
@@ -1396,15 +1459,28 @@ class TaskTag extends DataClass implements Insertable<TaskTag> {
     return <String, dynamic>{
       'taskId': serializer.toJson<String>(taskId),
       'tagId': serializer.toJson<String>(tagId),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deleted': serializer.toJson<bool>(deleted),
     };
   }
 
-  TaskTag copyWith({String? taskId, String? tagId}) =>
-      TaskTag(taskId: taskId ?? this.taskId, tagId: tagId ?? this.tagId);
+  TaskTag copyWith({
+    String? taskId,
+    String? tagId,
+    DateTime? updatedAt,
+    bool? deleted,
+  }) => TaskTag(
+    taskId: taskId ?? this.taskId,
+    tagId: tagId ?? this.tagId,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deleted: deleted ?? this.deleted,
+  );
   TaskTag copyWithCompanion(TaskTagsCompanion data) {
     return TaskTag(
       taskId: data.taskId.present ? data.taskId.value : this.taskId,
       tagId: data.tagId.present ? data.tagId.value : this.tagId,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deleted: data.deleted.present ? data.deleted.value : this.deleted,
     );
   }
 
@@ -1412,44 +1488,58 @@ class TaskTag extends DataClass implements Insertable<TaskTag> {
   String toString() {
     return (StringBuffer('TaskTag(')
           ..write('taskId: $taskId, ')
-          ..write('tagId: $tagId')
+          ..write('tagId: $tagId, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deleted: $deleted')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(taskId, tagId);
+  int get hashCode => Object.hash(taskId, tagId, updatedAt, deleted);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is TaskTag &&
           other.taskId == this.taskId &&
-          other.tagId == this.tagId);
+          other.tagId == this.tagId &&
+          other.updatedAt == this.updatedAt &&
+          other.deleted == this.deleted);
 }
 
 class TaskTagsCompanion extends UpdateCompanion<TaskTag> {
   final Value<String> taskId;
   final Value<String> tagId;
+  final Value<DateTime> updatedAt;
+  final Value<bool> deleted;
   final Value<int> rowid;
   const TaskTagsCompanion({
     this.taskId = const Value.absent(),
     this.tagId = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deleted = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TaskTagsCompanion.insert({
     required String taskId,
     required String tagId,
+    this.updatedAt = const Value.absent(),
+    this.deleted = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : taskId = Value(taskId),
        tagId = Value(tagId);
   static Insertable<TaskTag> custom({
     Expression<String>? taskId,
     Expression<String>? tagId,
+    Expression<DateTime>? updatedAt,
+    Expression<bool>? deleted,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (taskId != null) 'task_id': taskId,
       if (tagId != null) 'tag_id': tagId,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deleted != null) 'deleted': deleted,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1457,11 +1547,15 @@ class TaskTagsCompanion extends UpdateCompanion<TaskTag> {
   TaskTagsCompanion copyWith({
     Value<String>? taskId,
     Value<String>? tagId,
+    Value<DateTime>? updatedAt,
+    Value<bool>? deleted,
     Value<int>? rowid,
   }) {
     return TaskTagsCompanion(
       taskId: taskId ?? this.taskId,
       tagId: tagId ?? this.tagId,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deleted: deleted ?? this.deleted,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1475,6 +1569,12 @@ class TaskTagsCompanion extends UpdateCompanion<TaskTag> {
     if (tagId.present) {
       map['tag_id'] = Variable<String>(tagId.value);
     }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deleted.present) {
+      map['deleted'] = Variable<bool>(deleted.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1486,6 +1586,8 @@ class TaskTagsCompanion extends UpdateCompanion<TaskTag> {
     return (StringBuffer('TaskTagsCompanion(')
           ..write('taskId: $taskId, ')
           ..write('tagId: $tagId, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deleted: $deleted, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3659,11 +3761,15 @@ typedef $$TasksTableProcessedTableManager =
 typedef $$TaskTagsTableCreateCompanionBuilder = TaskTagsCompanion Function({
   required String taskId,
   required String tagId,
+  Value<DateTime> updatedAt,
+  Value<bool> deleted,
   Value<int> rowid,
 });
 typedef $$TaskTagsTableUpdateCompanionBuilder = TaskTagsCompanion Function({
   Value<String> taskId,
   Value<String> tagId,
+  Value<DateTime> updatedAt,
+  Value<bool> deleted,
   Value<int> rowid,
 });
 
@@ -3683,6 +3789,16 @@ class $$TaskTagsTableFilterComposer
 
   ColumnFilters<String> get tagId => $composableBuilder(
     column: $table.tagId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3705,6 +3821,16 @@ class $$TaskTagsTableOrderingComposer
     column: $table.tagId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TaskTagsTableAnnotationComposer
@@ -3721,6 +3847,12 @@ class $$TaskTagsTableAnnotationComposer
 
   GeneratedColumn<String> get tagId =>
       $composableBuilder(column: $table.tagId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get deleted =>
+      $composableBuilder(column: $table.deleted, builder: (column) => column);
 }
 
 class $$TaskTagsTableTableManager
@@ -3749,19 +3881,32 @@ class $$TaskTagsTableTableManager
               $$TaskTagsTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
               $$TaskTagsTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback: ({
-            Value<String> taskId = const Value.absent(),
-            Value<String> tagId = const Value.absent(),
-            Value<int> rowid = const Value.absent(),
-          }) => TaskTagsCompanion(taskId: taskId, tagId: tagId, rowid: rowid),
+          updateCompanionCallback:
+              ({
+                Value<String> taskId = const Value.absent(),
+                Value<String> tagId = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<bool> deleted = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TaskTagsCompanion(
+                taskId: taskId,
+                tagId: tagId,
+                updatedAt: updatedAt,
+                deleted: deleted,
+                rowid: rowid,
+              ),
           createCompanionCallback:
               ({
                 required String taskId,
                 required String tagId,
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<bool> deleted = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TaskTagsCompanion.insert(
                 taskId: taskId,
                 tagId: tagId,
+                updatedAt: updatedAt,
+                deleted: deleted,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
