@@ -26,6 +26,14 @@ void main() {
     expect(await tasks.watchDay(DateTime(2027, 1, 6)).first, isEmpty);
   });
 
+  test('the full list includes tasks with and without a date', () async {
+    await tasks.add('Study', date: day);
+    await tasks.add('Buy milk');
+
+    final items = await tasks.watchAll().first;
+    expect(items.map((t) => t.title), ['Buy milk', 'Study']);
+  });
+
   test('a task can be ticked and unticked', () async {
     await tasks.add('Study', date: day);
     final id = (await tasks.watchDay(day).first).single.id;

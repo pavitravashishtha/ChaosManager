@@ -12,6 +12,9 @@ class DriftTasks implements TaskContract {
   /// Removes the time, so every task on a day has the same date.
   DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
+  /// Every task that isn't deleted. Used by the Tasks screen.
+  Stream<List<TaskItem>> watchAll() => _watch((t) => const Constant(true));
+
   @override
   Stream<List<TaskItem>> watchDay(DateTime day) =>
       _watch((t) => t.scheduledDate.equals(_dayOnly(day)));
