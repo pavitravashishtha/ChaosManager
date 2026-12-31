@@ -36,19 +36,81 @@ final RegExp _otpContextPattern = RegExp(
   caseSensitive: false,
 );
 
+// Specific promotional phrases (avoid matching generic footer words like
+// "best offers & more" on legitimate recharge receipts).
 final RegExp _promoPattern = RegExp(
-  r'\b(?:sale|offer|offers|discount|coupon|promo|deal|deals)\b'
-  r'|cashback\s+up\s*to'
-  r'|\d+\s*%\s*off\b',
+  r'\d+\s*%\s*off\b'
+  r'|cashback\s+up\s*to\b'
+  r'|\bflat\s+\d+\s*%'
+  r'|\boffer\s+valid\b'
+  r'|\b(?:promo|coupon)\s*code\b'
+  r'|\bdiscount\s+(?:code|up\s*to)\b',
   caseSensitive: false,
 );
+final RegExp _completedTxnVerbPattern = RegExp(
+  r'\b(?:recharged|debited|paid|spent|deducted|charged)\b',
+  caseSensitive: false,
+);
+
+// Refund notices represent reversals, not new expenses to auto-log.
+final RegExp _refundPattern = RegExp(r'\brefund', caseSensitive: false);
+
+// Failed or conditional messages where no confirmed transaction occurred.
+final RegExp _failedOrConditionalPattern = RegExp(
+  r'\bcould\s+not\s+be\s+completed\b'
+  r'|\bwas\s+not\s+completed\b'
+  r'|\bhas\s+failed\b'
+  r'|\bretry\s+the\s+payment\b'
+  r'|\bif\s+debited\b',
+  caseSensitive: false,
+);
+
+// Pending/unapproved payment requests or future-tense debit notices.
+final RegExp _pendingRequestPattern = RegExp(
+  r'\byou\s+have\s+been\s+requested\s+to\s+pay\b'
+  r'|\bhas\s+requested\s+money\s+from\s+you\b'
+  r'|\bwill\s+be\s+debited\b',
+  caseSensitive: false,
+);
+
+// UPI mandate cancellations are administrative, not a completed charge.
+final RegExp _mandateKeywordPattern = RegExp(
+  r'\bmandate\b',
+  caseSensitive: false,
+);
+final RegExp _cancelledKeywordPattern = RegExp(
+  r'\bcancelled?\b',
+  caseSensitive: false,
+);
+
+// Loan disbursements are loan proceeds/movements, not everyday spending.
+final RegExp _loanKeywordPattern = RegExp(r'\bloan\b', caseSensitive: false);
+final RegExp _disbursedKeywordPattern = RegExp(
+  r'\bdisbursed\b',
+  caseSensitive: false,
+);
+
+// Insurance certificate notices and IRCTC ticket-refund-via-agent notices.
+final RegExp _insuranceNoticePattern = RegExp(
+  r'\binsurance\s+certificate|\bpremium\s+rs\b',
+  caseSensitive: false,
+);
+final RegExp _tktCancelledPattern = RegExp(
+  r'\btkt\s+cancelled\b',
+  caseSensitive: false,
+);
+final RegExp _collectWordPattern = RegExp(
+  r'\bcollect\b',
+  caseSensitive: false,
+);
+final RegExp _agentWordPattern = RegExp(r'\bagent\b', caseSensitive: false);
 
 final RegExp _selfTransferKeywordPattern = RegExp(
   r'\b(?:self|own\s+a/c|own\s+account)\b',
   caseSensitive: false,
 );
 final RegExp _accountRefPattern = RegExp(
-  r'\b(?:a/c|acct|account)\b',
+  r'(?<!<)\b(?:a/c|acct|account)\b(?!>)',
   caseSensitive: false,
 );
 final RegExp _atmPattern = RegExp(
@@ -66,32 +128,46 @@ final RegExp _rupeeAmountPattern = RegExp(
   r'(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)',
   caseSensitive: false,
 );
+// Fallback for bank SMS formats like "A/C <ACCOUNT> debited by 1000.00" that
+// omit the currency prefix.
+final RegExp _verbAmountFallbackPattern = RegExp(
+  r'\b(?:debited|credited)\s+by\s+([0-9][0-9,]*(?:\.[0-9]{1,2})?)',
+  caseSensitive: false,
+);
 
 final RegExp _debitKeywordPattern = RegExp(
-  r'\b(?:debited|spent|paid|sent|withdrawn|purchase|purchased)\b',
+  r'\b(?:debited|spent|paid|sent|withdrawn|purchase|purchased|deducted|charged|recharged)\b',
   caseSensitive: false,
 );
 final RegExp _creditKeywordPattern = RegExp(
-  r'\b(?:credited|received|deposited|refunded|refund)\b',
+  r'\b(?:credited|received|deposited|credit)\b',
   caseSensitive: false,
 );
 
 final RegExp _upiSubTypeMerchantPattern = RegExp(
-  r'\bUPI/(?:P2M|P2A|DR|CR)/([A-Za-z0-9][A-Za-z0-9 &._-]{1,40}?)(?=/|\s|$|[.,;])',
+  r'\bUPI/(?:P2M|P2A|DR|CR)/([A-Za-z0-9<][A-Za-z0-9 <>&._-]{1,40}?)(?=/|\s|$|[.,;])',
   caseSensitive: false,
 );
 final RegExp _upiSimpleMerchantPattern = RegExp(
-  r'\bUPI/([A-Za-z0-9][A-Za-z0-9 &._-]{1,40}?)(?=/|\s|$|[.,;])',
+  r'\bUPI/([A-Za-z0-9<][A-Za-z0-9 <>&._-]{1,40}?)(?=/|\s|$|[.,;])',
+  caseSensitive: false,
+);
+final RegExp _trfToMerchantPattern = RegExp(
+  r'\btrf\s+to\s+([A-Za-z0-9<][A-Za-z0-9 <>&._\x27-]{1,40}?)'
+  r'(?=\s+(?:refno|ref|on|using|via|vide|for|by|with|txn|upi|avl|if|not)\b|[.,;\n\r]|$)',
   caseSensitive: false,
 );
 final RegExp _prepositionMerchantPattern = RegExp(
-  r'(?:^|\s)(?:at|to|from)\s+([A-Za-z0-9][A-Za-z0-9 &._\x27-]{1,40}?)'
-  r'(?=\s+(?:on|using|via|for|by|ref|txn|upi|avl|if|not)\b|[.,;\n\r]|$)',
+  r'(?:^|\s)(?:at|to|from)\s+([A-Za-z0-9<][A-Za-z0-9 <>&._\x27-]{1,40}?)'
+  r'(?=\s+(?:refno|ref|on|using|via|vide|for|by|with|txn|upi|avl|if|not)\b|[.,;\n\r]|$)',
   caseSensitive: false,
 );
 
 final RegExp _nonMerchantPrefixPattern = RegExp(
-  r'^(?:a/c|acct|account|your|my|xx+\d*|bank|upi|p2m|p2a|txn)\b',
+  r'^(?:a/c|acct|account|your|my|xx+\d*|bank|upi|p2m|p2a|txn|refno|ref'
+  r'|know|check|view|click|learn|read|share|update|pay|login|more|details'
+  r'|venue)\b'
+  r'|^<(?:ref_id|txn_id|account|order_id|url|phone|date|time|balance|pnr|amount)>',
   caseSensitive: false,
 );
 final RegExp _hasLetterPattern = RegExp(r'[A-Za-z]');
@@ -101,6 +177,52 @@ bool _isOtpMessage(String text) {
     return true;
   }
   return _otpCodePattern.hasMatch(text) && _otpContextPattern.hasMatch(text);
+}
+
+// Known gap: generic service-invoice messages with no currency symbol before
+// the amount (e.g. "Services of 315.00 ... From MERCHANT") are not yet handled,
+// intentionally left out to avoid overfitting to that single sample.
+bool _isPromotionalMessage(String text) {
+  final promoMatch = _promoPattern.firstMatch(text);
+  if (promoMatch == null) {
+    return false;
+  }
+  // If a completed transaction verb precedes the promo phrase (e.g.
+  // "Rs 249 recharged! ... Offer valid ..."), keep it as a real transaction.
+  final verbMatch = _completedTxnVerbPattern.firstMatch(text);
+  if (verbMatch != null && verbMatch.start < promoMatch.start) {
+    return false;
+  }
+  return true;
+}
+
+bool _isExcludedNonTransaction(String text) {
+  if (_refundPattern.hasMatch(text)) {
+    return true;
+  }
+  if (_failedOrConditionalPattern.hasMatch(text)) {
+    return true;
+  }
+  if (_pendingRequestPattern.hasMatch(text)) {
+    return true;
+  }
+  if (_mandateKeywordPattern.hasMatch(text) &&
+      _cancelledKeywordPattern.hasMatch(text)) {
+    return true;
+  }
+  if (_loanKeywordPattern.hasMatch(text) &&
+      _disbursedKeywordPattern.hasMatch(text)) {
+    return true;
+  }
+  if (_insuranceNoticePattern.hasMatch(text)) {
+    return true;
+  }
+  if (_tktCancelledPattern.hasMatch(text) &&
+      _collectWordPattern.hasMatch(text) &&
+      _agentWordPattern.hasMatch(text)) {
+    return true;
+  }
+  return false;
 }
 
 bool _isNonSpendMovement(String text) {
@@ -168,6 +290,14 @@ String? _extractMerchant(String text) {
     }
   }
 
+  final trfMatch = _trfToMerchantPattern.firstMatch(text);
+  if (trfMatch != null) {
+    final cleaned = _cleanMerchantCandidate(trfMatch.group(1)!);
+    if (cleaned != null) {
+      return cleaned;
+    }
+  }
+
   for (final match in _prepositionMerchantPattern.allMatches(text)) {
     final cleaned = _cleanMerchantCandidate(match.group(1)!);
     if (cleaned != null) {
@@ -194,14 +324,19 @@ ParsedSmsExpense? parseSmsExpense(String smsBody) {
   if (_isOtpMessage(smsBody)) {
     return null;
   }
-  if (_promoPattern.hasMatch(smsBody)) {
+  if (_isExcludedNonTransaction(smsBody)) {
+    return null;
+  }
+  if (_isPromotionalMessage(smsBody)) {
     return null;
   }
   if (_isNonSpendMovement(smsBody)) {
     return null;
   }
 
-  final amountMatch = _rupeeAmountPattern.firstMatch(smsBody);
+  final amountMatch =
+      _rupeeAmountPattern.firstMatch(smsBody) ??
+      _verbAmountFallbackPattern.firstMatch(smsBody);
   if (amountMatch == null) {
     return null;
   }
