@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../contracts/task_contract.dart';
 import 'calendar.dart';
+import 'drift_tasks.dart';
 import 'month_grid.dart';
+import 'progress_bar.dart';
 import 'tags_screen.dart';
 import 'task_tags_dialog.dart';
 import 'tasks_providers.dart';
@@ -124,6 +126,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
 
   void _menu(String choice, TaskItem task) {
     switch (choice) {
+      case 'subtask':
+        _addSubtask(task);
       case 'date':
         _pickDate(task);
       case 'noDate':
@@ -138,14 +142,100 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
     }
   }
 
+  String _period(TaskItem task) =>
+      task is TaskEntry ? task.goalPeriod : 'day';
+
+  String? _parent(TaskItem task) => task is TaskEntry ? task.parentId : null;
+
+  Future<void> _addSubtask(TaskItem task) async {
+    final tasks = ref.read(driftTasksProvider);
+    final title = await showDialog<String>(
+      context: context,
+      builder: (_) => const TextDialog(title: 'New subtask'),
+    );
+    if (title == null || title.isEmpty) return;
+
+    await tasks.addSubtask(task.id, title);
+  }
+
+  Future<void> _addGoal(String period) async {
+    final tasks = ref.read(driftTasksProvider);
+    final day = _selected;
+    final title = await showDialog<String>(
+      context: context,
+      builder: (_) => TextDialog(title: 'New ${period}ly goal'),
+    );
+    if (title == null || title.isEmpty) return;
+
+    await tasks.addGoal(title, period, day);
+  }
+
+  Widget _progress(String label, List<TaskItem> items, {Widget? action}) =>
+      ProgressBar(
+        label: label,
+        done: items.where((t) => t.done).length,
+        total: items.length,
+        action: action,
+      );
+
+  /// The goals of the week or month that contains the selected day.
+  List<Widget> _goals(String period, List<TaskItem> items) {
+    final start = DriftTasks.goalStart(period, _selected);
+    final goals = items
+        .where((t) => _period(t) == period && t.date == start)
+        .toList();
+
+    return [
+      _progress(
+        period == 'week' ? 'Weekly goals' : 'Monthly goals',
+        goals,
+        action: TextButton(
+          onPressed: () => _addGoal(period),
+          child: const Text('Add goal'),
+        ),
+      ),
+      for (final goal in goals) _tile(goal),
+      const Divider(),
+    ];
+  }
+
+  /// A task, followed by its subtasks.
   Widget _tile(TaskItem task) {
+    final subtasks = [
+      for (final t in ref.watch(allTasksProvider).value ?? <TaskItem>[])
+        if (_parent(t) == task.id) t,
+    ];
+    if (subtasks.isEmpty) return _row(task);
+
+    return Column(
+      children: [
+        _row(task),
+        Padding(
+          padding: const EdgeInsets.only(left: 40),
+          child: Column(
+            children: [
+              _progress('Subtasks', subtasks),
+              for (final subtask in subtasks) _row(subtask),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _row(TaskItem task) {
     final chosen = ref.watch(taskTagIdsProvider(task.id)).value ?? {};
     // Deleted tags are not in this list, so their names disappear.
     final names = [
       for (final tag in ref.watch(allTagsProvider).value ?? [])
         if (chosen.contains(tag.id)) tag.name,
     ];
+    final period = _period(task);
+    // A goal belongs to its week or month, and a habit task to its habit.
+    final isSubtask = _parent(task) != null;
+    final canMove = task.habitId == null && period == 'day' && !isSubtask;
     final details = [
+      if (_view == _View.all && period != 'day') '${period}ly goal',
       if (_view == _View.all && task.date != null)
         MaterialLocalizations.of(context).formatMediumDate(task.date!),
       ...names,
@@ -169,10 +259,11 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         tooltip: 'Task options',
         onSelected: (choice) => _menu(choice, task),
         itemBuilder: (_) => [
-          // A habit task's date belongs to its habit.
-          if (task.habitId == null)
+          if (!isSubtask)
+            const PopupMenuItem(value: 'subtask', child: Text('Add subtask')),
+          if (canMove)
             const PopupMenuItem(value: 'date', child: Text('Set date')),
-          if (task.habitId == null && task.date != null)
+          if (canMove && task.date != null)
             const PopupMenuItem(value: 'noDate', child: Text('Remove date')),
           const PopupMenuItem(value: 'tags', child: Text('Choose tags')),
           const PopupMenuItem(value: 'delete', child: Text('Delete')),
@@ -224,6 +315,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   Widget _week(List<TaskItem> items) {
     final dates = MaterialLocalizations.of(context);
     final days = weekDays(_selected);
+    final dayTasks = items.where((t) => _period(t) == 'day').toList();
 
     return Column(
       children: [
@@ -232,6 +324,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         Expanded(
           child: ListView(
             children: [
+              ..._goals('week', items),
               for (final day in days) ...[
                 // Tap a day to add new tasks to it.
                 ListTile(
@@ -242,7 +335,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                   title: Text(dates.formatMediumDate(day)),
                   onTap: () => setState(() => _selected = day),
                 ),
-                for (final task in items.where((t) => t.date == day))
+                for (final task in dayTasks.where((t) => t.date == day))
                   _tile(task),
               ],
             ],
@@ -254,11 +347,12 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
 
   Widget _month(List<TaskItem> items) {
     final dates = MaterialLocalizations.of(context);
+    final dayTasks = items.where((t) => _period(t) == 'day').toList();
     final counts = <DateTime, int>{};
-    for (final date in items.map((t) => t.date).nonNulls) {
+    for (final date in dayTasks.map((t) => t.date).nonNulls) {
       counts[date] = (counts[date] ?? 0) + 1;
     }
-    final onDay = items.where((t) => t.date == _selected).toList();
+    final onDay = dayTasks.where((t) => t.date == _selected).toList();
 
     return Column(
       children: [
@@ -267,6 +361,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
           // One scrolling list, so the calendar fits on small screens.
           child: ListView(
             children: [
+              ..._goals('month', items),
               MonthGrid(
                 selected: _selected,
                 today: _today,
@@ -342,10 +437,19 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         Expanded(
           child: tasks.when(
             data: (items) => switch (_view) {
-              _View.today => _list(items, 'Nothing for today'),
+              _View.today => Column(
+                  children: [
+                    if (items.isNotEmpty) _progress('Daily goals', items),
+                    Expanded(child: _list(items, 'Nothing for today')),
+                  ],
+                ),
               _View.week => _week(items),
               _View.month => _month(items),
-              _View.all => _list(items, 'No tasks yet'),
+              _View.all => _list(
+                  // Subtasks are shown under their task.
+                  items.where((t) => _parent(t) == null).toList(),
+                  'No tasks yet',
+                ),
             },
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Center(child: Text('Could not load tasks: $e')),
