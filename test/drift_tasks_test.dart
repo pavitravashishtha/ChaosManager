@@ -57,6 +57,40 @@ void main() {
     expect((await tasks.watchAll().first).single.date, null);
   });
 
+  test('goals are saved at the start of their week or month', () async {
+    await tasks.addGoal('Read a book', 'month', day);
+    await tasks.addGoal('Gym', 'week', day); // 5 January 2027 is a Tuesday.
+
+    final items = (await tasks.watchAll().first).cast<TaskEntry>();
+
+    expect(items.map((t) => t.title), ['Gym', 'Read a book']);
+    expect(items.map((t) => t.goalPeriod), ['week', 'month']);
+    expect(items.first.date, DateTime(2027, 1, 4));
+    expect(items.last.date, DateTime(2027, 1, 1));
+  });
+
+  test('goals are not listed as tasks for a day', () async {
+    await tasks.addGoal('Gym', 'week', day);
+
+    expect(await tasks.watchDay(DateTime(2027, 1, 4)).first, isEmpty);
+  });
+
+  test('deleting a task also deletes its subtasks', () async {
+    await tasks.add('Project');
+    await tasks.add('Other');
+    final id = (await tasks.watchAll().first)
+        .singleWhere((t) => t.title == 'Project')
+        .id;
+    await tasks.addSubtask(id, 'Part 1');
+
+    final all = (await tasks.watchAll().first).cast<TaskEntry>();
+    expect(all.singleWhere((t) => t.title == 'Part 1').parentId, id);
+
+    await tasks.delete(id);
+
+    expect((await tasks.watchAll().first).single.title, 'Other');
+  });
+
   test('a task can be renamed', () async {
     await tasks.add('Stdy');
     final id = (await tasks.watchAll().first).single.id;

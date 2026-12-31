@@ -3,6 +3,24 @@ import 'package:drift/drift.dart';
 import '../../contracts/task_contract.dart';
 import '../../data/database.dart';
 
+/// A task with its goal period: 'day' (an ordinary task), 'week' or 'month'.
+class TaskEntry extends TaskItem {
+  const TaskEntry({
+    required super.id,
+    required super.title,
+    required super.done,
+    super.date,
+    super.habitId,
+    required this.goalPeriod,
+    this.parentId,
+  });
+
+  final String goalPeriod;
+
+  /// Set on a subtask: the id of the task it is part of.
+  final String? parentId;
+}
+
 /// The real tasks, saved in the database.
 class DriftTasks implements TaskContract {
   DriftTasks(this._db);
@@ -17,7 +35,12 @@ class DriftTasks implements TaskContract {
 
   @override
   Stream<List<TaskItem>> watchDay(DateTime day) =>
-      _watch((t) => t.scheduledDate.equals(_dayOnly(day)));
+      _watch(
+        // Weekly and monthly goals are not tasks for one day.
+        (t) =>
+            t.scheduledDate.equals(_dayOnly(day)) &
+            t.goalPeriod.equals('day'),
+      );
 
   @override
   Stream<List<TaskItem>> watchForHabit(String habitId) =>
@@ -35,12 +58,14 @@ class DriftTasks implements TaskContract {
     return query.watch().map((rows) => rows.map(_toItem).toList());
   }
 
-  TaskItem _toItem(Task row) => TaskItem(
+  TaskItem _toItem(Task row) => TaskEntry(
         id: row.id,
         title: row.title,
         done: row.done,
         date: row.scheduledDate,
         habitId: row.habitId,
+        goalPeriod: row.goalPeriod,
+        parentId: row.parentId,
       );
 
   @override
@@ -67,6 +92,23 @@ class DriftTasks implements TaskContract {
     });
   }
 
+  /// The date a goal is saved under: the Monday of its week, or the 1st.
+  static DateTime goalStart(String period, DateTime day) => period == 'week'
+      ? DateTime(day.year, day.month, day.day - (day.weekday - 1))
+      : DateTime(day.year, day.month);
+
+  /// period is 'week' or 'month'.
+  Future<void> addGoal(String title, String period, DateTime day) =>
+      _db.into(_db.tasks).insert(TasksCompanion.insert(
+            title: title,
+            goalPeriod: Value(period),
+            scheduledDate: Value(goalStart(period, day)),
+          ));
+
+  Future<void> addSubtask(String parentId, String title) => _db
+      .into(_db.tasks)
+      .insert(TasksCompanion.insert(title: title, parentId: Value(parentId)));
+
   @override
   Future<void> setDone(String taskId, bool done) =>
       _change(taskId, TasksCompanion(done: Value(done)));
@@ -82,9 +124,19 @@ class DriftTasks implements TaskContract {
         ),
       );
 
-  /// Hides the task but keeps the row, so sync can pass the deletion on.
-  Future<void> delete(String taskId) =>
-      _change(taskId, const TasksCompanion(deleted: Value(true)));
+  /// Hides the task and its subtasks. The rows are kept, so sync can pass
+  /// the deletion on.
+  Future<void> delete(String taskId) => _db.transaction(() async {
+        await _change(taskId, const TasksCompanion(deleted: Value(true)));
+
+        final subtasks = _db.update(_db.tasks)
+          ..where((t) => t.parentId.equals(taskId))
+          ..where((t) => t.deleted.equals(false));
+        await subtasks.write(TasksCompanion(
+          deleted: const Value(true),
+          updatedAt: Value(DateTime.now().toUtc()),
+        ));
+      });
 
   /// Every edit goes through here, so updatedAt is never forgotten.
   Future<void> _change(String taskId, TasksCompanion changes) async {
