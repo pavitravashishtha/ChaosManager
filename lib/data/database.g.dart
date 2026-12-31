@@ -2152,6 +2152,21 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _isFixedCostMeta = const VerificationMeta(
+    'isFixedCost',
+  );
+  @override
+  late final GeneratedColumn<bool> isFixedCost = GeneratedColumn<bool>(
+    'is_fixed_cost',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_fixed_cost" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2163,6 +2178,7 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
     date,
     note,
     paymentMethod,
+    isFixedCost,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2237,6 +2253,15 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
         ),
       );
     }
+    if (data.containsKey('is_fixed_cost')) {
+      context.handle(
+        _isFixedCostMeta,
+        isFixedCost.isAcceptableOrUnknown(
+          data['is_fixed_cost']!,
+          _isFixedCostMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -2282,6 +2307,10 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
         DriftSqlType.string,
         data['${effectivePrefix}payment_method'],
       ),
+      isFixedCost: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_fixed_cost'],
+      )!,
     );
   }
 
@@ -2301,6 +2330,7 @@ class Expense extends DataClass implements Insertable<Expense> {
   final DateTime date;
   final String? note;
   final String? paymentMethod;
+  final bool isFixedCost;
   const Expense({
     required this.id,
     required this.updatedAt,
@@ -2311,6 +2341,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     required this.date,
     this.note,
     this.paymentMethod,
+    required this.isFixedCost,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2332,6 +2363,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     if (!nullToAbsent || paymentMethod != null) {
       map['payment_method'] = Variable<String>(paymentMethod);
     }
+    map['is_fixed_cost'] = Variable<bool>(isFixedCost);
     return map;
   }
 
@@ -2352,6 +2384,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       paymentMethod: paymentMethod == null && nullToAbsent
           ? const Value.absent()
           : Value(paymentMethod),
+      isFixedCost: Value(isFixedCost),
     );
   }
 
@@ -2370,6 +2403,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       date: serializer.fromJson<DateTime>(json['date']),
       note: serializer.fromJson<String?>(json['note']),
       paymentMethod: serializer.fromJson<String?>(json['paymentMethod']),
+      isFixedCost: serializer.fromJson<bool>(json['isFixedCost']),
     );
   }
   @override
@@ -2385,6 +2419,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       'date': serializer.toJson<DateTime>(date),
       'note': serializer.toJson<String?>(note),
       'paymentMethod': serializer.toJson<String?>(paymentMethod),
+      'isFixedCost': serializer.toJson<bool>(isFixedCost),
     };
   }
 
@@ -2398,6 +2433,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     DateTime? date,
     Value<String?> note = const Value.absent(),
     Value<String?> paymentMethod = const Value.absent(),
+    bool? isFixedCost,
   }) => Expense(
     id: id ?? this.id,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -2410,6 +2446,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     paymentMethod: paymentMethod.present
         ? paymentMethod.value
         : this.paymentMethod,
+    isFixedCost: isFixedCost ?? this.isFixedCost,
   );
   Expense copyWithCompanion(ExpensesCompanion data) {
     return Expense(
@@ -2426,6 +2463,9 @@ class Expense extends DataClass implements Insertable<Expense> {
       paymentMethod: data.paymentMethod.present
           ? data.paymentMethod.value
           : this.paymentMethod,
+      isFixedCost: data.isFixedCost.present
+          ? data.isFixedCost.value
+          : this.isFixedCost,
     );
   }
 
@@ -2440,7 +2480,8 @@ class Expense extends DataClass implements Insertable<Expense> {
           ..write('teamId: $teamId, ')
           ..write('date: $date, ')
           ..write('note: $note, ')
-          ..write('paymentMethod: $paymentMethod')
+          ..write('paymentMethod: $paymentMethod, ')
+          ..write('isFixedCost: $isFixedCost')
           ..write(')'))
         .toString();
   }
@@ -2456,6 +2497,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     date,
     note,
     paymentMethod,
+    isFixedCost,
   );
   @override
   bool operator ==(Object other) =>
@@ -2469,7 +2511,8 @@ class Expense extends DataClass implements Insertable<Expense> {
           other.teamId == this.teamId &&
           other.date == this.date &&
           other.note == this.note &&
-          other.paymentMethod == this.paymentMethod);
+          other.paymentMethod == this.paymentMethod &&
+          other.isFixedCost == this.isFixedCost);
 }
 
 class ExpensesCompanion extends UpdateCompanion<Expense> {
@@ -2482,6 +2525,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
   final Value<DateTime> date;
   final Value<String?> note;
   final Value<String?> paymentMethod;
+  final Value<bool> isFixedCost;
   final Value<int> rowid;
   const ExpensesCompanion({
     this.id = const Value.absent(),
@@ -2493,6 +2537,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     this.date = const Value.absent(),
     this.note = const Value.absent(),
     this.paymentMethod = const Value.absent(),
+    this.isFixedCost = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ExpensesCompanion.insert({
@@ -2505,6 +2550,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     required DateTime date,
     this.note = const Value.absent(),
     this.paymentMethod = const Value.absent(),
+    this.isFixedCost = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : amountPaise = Value(amountPaise),
        date = Value(date);
@@ -2518,6 +2564,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Expression<DateTime>? date,
     Expression<String>? note,
     Expression<String>? paymentMethod,
+    Expression<bool>? isFixedCost,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2530,6 +2577,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       if (date != null) 'date': date,
       if (note != null) 'note': note,
       if (paymentMethod != null) 'payment_method': paymentMethod,
+      if (isFixedCost != null) 'is_fixed_cost': isFixedCost,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2544,6 +2592,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Value<DateTime>? date,
     Value<String?>? note,
     Value<String?>? paymentMethod,
+    Value<bool>? isFixedCost,
     Value<int>? rowid,
   }) {
     return ExpensesCompanion(
@@ -2556,6 +2605,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       date: date ?? this.date,
       note: note ?? this.note,
       paymentMethod: paymentMethod ?? this.paymentMethod,
+      isFixedCost: isFixedCost ?? this.isFixedCost,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2590,6 +2640,9 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     if (paymentMethod.present) {
       map['payment_method'] = Variable<String>(paymentMethod.value);
     }
+    if (isFixedCost.present) {
+      map['is_fixed_cost'] = Variable<bool>(isFixedCost.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2608,6 +2661,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
           ..write('date: $date, ')
           ..write('note: $note, ')
           ..write('paymentMethod: $paymentMethod, ')
+          ..write('isFixedCost: $isFixedCost, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4084,6 +4138,7 @@ typedef $$ExpensesTableCreateCompanionBuilder = ExpensesCompanion Function({
   required DateTime date,
   Value<String?> note,
   Value<String?> paymentMethod,
+  Value<bool> isFixedCost,
   Value<int> rowid,
 });
 typedef $$ExpensesTableUpdateCompanionBuilder = ExpensesCompanion Function({
@@ -4096,6 +4151,7 @@ typedef $$ExpensesTableUpdateCompanionBuilder = ExpensesCompanion Function({
   Value<DateTime> date,
   Value<String?> note,
   Value<String?> paymentMethod,
+  Value<bool> isFixedCost,
   Value<int> rowid,
 });
 
@@ -4150,6 +4206,11 @@ class $$ExpensesTableFilterComposer
 
   ColumnFilters<String> get paymentMethod => $composableBuilder(
     column: $table.paymentMethod,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isFixedCost => $composableBuilder(
+    column: $table.isFixedCost,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -4207,6 +4268,11 @@ class $$ExpensesTableOrderingComposer
     column: $table.paymentMethod,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get isFixedCost => $composableBuilder(
+    column: $table.isFixedCost,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ExpensesTableAnnotationComposer
@@ -4248,6 +4314,11 @@ class $$ExpensesTableAnnotationComposer
     column: $table.paymentMethod,
     builder: (column) => column,
   );
+
+  GeneratedColumn<bool> get isFixedCost => $composableBuilder(
+    column: $table.isFixedCost,
+    builder: (column) => column,
+  );
 }
 
 class $$ExpensesTableTableManager
@@ -4287,6 +4358,7 @@ class $$ExpensesTableTableManager
                 Value<DateTime> date = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<String?> paymentMethod = const Value.absent(),
+                Value<bool> isFixedCost = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExpensesCompanion(
                 id: id,
@@ -4298,6 +4370,7 @@ class $$ExpensesTableTableManager
                 date: date,
                 note: note,
                 paymentMethod: paymentMethod,
+                isFixedCost: isFixedCost,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -4311,6 +4384,7 @@ class $$ExpensesTableTableManager
                 required DateTime date,
                 Value<String?> note = const Value.absent(),
                 Value<String?> paymentMethod = const Value.absent(),
+                Value<bool> isFixedCost = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExpensesCompanion.insert(
                 id: id,
@@ -4322,6 +4396,7 @@ class $$ExpensesTableTableManager
                 date: date,
                 note: note,
                 paymentMethod: paymentMethod,
+                isFixedCost: isFixedCost,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

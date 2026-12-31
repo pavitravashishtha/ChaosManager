@@ -67,6 +67,7 @@ class Expenses extends Table with SyncColumns {
   DateTimeColumn get date => dateTime()();
   TextColumn get note => text().nullable()();
   TextColumn get paymentMethod => text().nullable()();
+  BoolColumn get isFixedCost => boolean().withDefault(const Constant(false))();
 }
 
 class Budgets extends Table with SyncColumns {
@@ -82,5 +83,14 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'planner'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (Migrator m, int from, int to) async {
+      if (from < 2) {
+        await m.addColumn(expenses, expenses.isFixedCost);
+      }
+    },
+  );
 }
