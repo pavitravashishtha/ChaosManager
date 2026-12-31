@@ -24,8 +24,10 @@ final allTagsProvider = StreamProvider<List<Tag>>(
   (ref) => ref.watch(driftTagsProvider).watchAll(),
 );
 
-final taskTagLinksProvider = StreamProvider<Map<String, Set<String>>>(
-  (ref) => ref.watch(driftTagsProvider).watchTaskTags(),
+/// The tag ids on one task.
+final taskTagIdsProvider =
+    StreamProvider.autoDispose.family<Set<String>, String>(
+  (ref, taskId) => ref.watch(driftTagsProvider).watchTagsOf(taskId),
 );
 
 /// The tasks on one day.

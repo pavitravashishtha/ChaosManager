@@ -125,7 +125,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   }
 
   Widget _tile(TaskItem task) {
-    final chosen = ref.watch(taskTagLinksProvider).value?[task.id] ?? {};
+    final chosen = ref.watch(taskTagIdsProvider(task.id)).value ?? {};
     // Deleted tags are not in this list, so their names disappear.
     final names = [
       for (final tag in ref.watch(allTagsProvider).value ?? [])

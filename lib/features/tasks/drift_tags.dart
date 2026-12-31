@@ -36,44 +36,19 @@ class DriftTags {
         await _change(ids, const TagsCompanion(deleted: Value(true)));
       });
 
-  /// For each task id, the ids of the tags on it.
-  Stream<Map<String, Set<String>>> watchTaskTags() {
-    final query = _db.select(_db.taskTags)
-      ..where((l) => l.deleted.equals(false));
-
-    return query.watch().map((links) {
-      final result = <String, Set<String>>{};
-      for (final link in links) {
-        result.putIfAbsent(link.taskId, () => {}).add(link.tagId);
-      }
-      return result;
-    });
-  }
+  /// The ids of the tags on one task.
+  Stream<Set<String>> watchTagsOf(String taskId) => _db
+      .watchTaskTagsForTask(taskId)
+      .map((links) => {for (final link in links) link.tagId});
 
   /// Puts a tag on a task (on: true) or takes it off (on: false).
-  Future<void> setTag(String taskId, String tagId, bool on) async {
-    final now = DateTime.now().toUtc();
-
-    if (on) {
-      // If the tag was taken off before, this brings the same row back.
-      await _db.into(_db.taskTags).insertOnConflictUpdate(
-            TaskTagsCompanion.insert(
-              taskId: taskId,
-              tagId: tagId,
-              updatedAt: Value(now),
-              deleted: const Value(false),
-            ),
-          );
-      return;
-    }
-
-    final query = _db.update(_db.taskTags)
-      ..where((l) => l.taskId.equals(taskId))
-      ..where((l) => l.tagId.equals(tagId));
-    await query.write(
-      TaskTagsCompanion(deleted: const Value(true), updatedAt: Value(now)),
-    );
-  }
+  Future<void> setTag(String taskId, String tagId, bool on) =>
+      // The transaction stops two quick taps from adding the same link twice.
+      _db.transaction(
+        () => on
+            ? _db.addTaskTag(taskId, tagId)
+            : _db.removeTaskTag(taskId, tagId),
+      );
 
   Future<void> _change(List<String> ids, TagsCompanion changes) async {
     final query = _db.update(_db.tags)..where((t) => t.id.isIn(ids));

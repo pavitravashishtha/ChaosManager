@@ -14,7 +14,7 @@ class TaskTagsDialog extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final rows = asTree(ref.watch(allTagsProvider).value ?? []);
-    final chosen = ref.watch(taskTagLinksProvider).value?[task.id] ?? {};
+    final chosen = ref.watch(taskTagIdsProvider(task.id)).value ?? {};
 
     return AlertDialog(
       title: Text('Tags for ${task.title}',
