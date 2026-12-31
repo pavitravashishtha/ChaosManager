@@ -68,14 +68,24 @@ class DriftTasks implements TaskContract {
   }
 
   @override
-  Future<void> setDone(String taskId, bool done) async {
+  Future<void> setDone(String taskId, bool done) =>
+      _change(taskId, TasksCompanion(done: Value(done)));
+
+  Future<void> rename(String taskId, String title) =>
+      _change(taskId, TasksCompanion(title: Value(title)));
+
+  /// Hides the task but keeps the row, so sync can pass the deletion on.
+  Future<void> delete(String taskId) =>
+      _change(taskId, const TasksCompanion(deleted: Value(true)));
+
+  /// Every edit goes through here, so updatedAt is never forgotten.
+  Future<void> _change(String taskId, TasksCompanion changes) async {
     final query = _db.update(_db.tasks)
       ..where((t) => t.id.equals(taskId))
       ..where((t) => t.deleted.equals(false));
 
-    await query.write(TasksCompanion(
-      done: Value(done),
-      updatedAt: Value(DateTime.now().toUtc()),
-    ));
+    await query.write(
+      changes.copyWith(updatedAt: Value(DateTime.now().toUtc())),
+    );
   }
 }

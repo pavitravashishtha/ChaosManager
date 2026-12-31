@@ -45,6 +45,25 @@ void main() {
     expect((await tasks.watchDay(day).first).single.done, false);
   });
 
+  test('a task can be renamed', () async {
+    await tasks.add('Stdy');
+    final id = (await tasks.watchAll().first).single.id;
+
+    await tasks.rename(id, 'Study');
+
+    expect((await tasks.watchAll().first).single.title, 'Study');
+  });
+
+  test('deleting hides a task but keeps its row', () async {
+    await tasks.add('Study');
+    final id = (await tasks.watchAll().first).single.id;
+
+    await tasks.delete(id);
+
+    expect(await tasks.watchAll().first, isEmpty);
+    expect((await db.select(db.tasks).get()).single.deleted, true);
+  });
+
   test('a habit gets one task per day', () async {
     await tasks.add('Run', date: day, habitId: 'h1');
     await tasks.add('Run', date: DateTime(2027, 1, 5, 9), habitId: 'h1');
