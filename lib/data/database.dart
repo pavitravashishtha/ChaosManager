@@ -42,16 +42,14 @@ class Tasks extends Table with SyncColumns {
       ];
 }
 
-class TaskTags extends Table {
+class TaskTags extends Table with SyncColumns {
   TextColumn get taskId => text()();
   TextColumn get tagId => text()();
-  DateTimeColumn get updatedAt =>
-      dateTime().clientDefault(() => DateTime.now().toUtc())();
-  BoolColumn get deleted => boolean().withDefault(const Constant(false))();
 
-  // The pair of UUIDs identifies the row, so devices cannot create duplicates.
   @override
-  Set<Column> get primaryKey => {taskId, tagId};
+  List<Set<Column>> get uniqueKeys => [
+        {taskId, tagId},
+      ];
 }
 
 class Habits extends Table with SyncColumns {
@@ -64,6 +62,7 @@ class Habits extends Table with SyncColumns {
   DateTimeColumn get endDate => dateTime().nullable()();
 }
 
+@DataClassName('ExpenseRow')
 class Expenses extends Table with SyncColumns {
   IntColumn get amountPaise => integer()();
   TextColumn get tagId => text().nullable()();
@@ -71,8 +70,10 @@ class Expenses extends Table with SyncColumns {
   DateTimeColumn get date => dateTime()();
   TextColumn get note => text().nullable()();
   TextColumn get paymentMethod => text().nullable()();
+  BoolColumn get isFixedCost => boolean().withDefault(const Constant(false))();
 }
 
+@DataClassName('BudgetRow')
 class Budgets extends Table with SyncColumns {
   // Written as "2027-01".
   TextColumn get month => text()();
@@ -88,18 +89,114 @@ class AppDatabase extends _$AppDatabase {
       : super(executor ?? driftDatabase(name: 'planner'));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onUpgrade: (m, from, to) async {
-          if (from < 2) {
-            await m.alterTable(TableMigration(
-              taskTags,
-              newColumns: [taskTags.updatedAt, taskTags.deleted],
-              columnTransformer: {taskTags.updatedAt: currentDateAndTime},
-            ));
+          if (from < 3) {
+            // Rebuild task_tags so existing v1 or v2 rows gain a unique UUID
+            // primary key while keeping (task_id, tag_id) unique and preserving
+            // existing updated_at / deleted values where present.
+            final existingTaskTags =
+                await customSelect('SELECT * FROM task_tags').get();
+            await m.deleteTable(taskTags.actualTableName);
+            await m.createTable(taskTags);
+
+            const uuid = Uuid();
+            for (final row in existingTaskTags) {
+              final rawId = row.data['id'] as String?;
+              final id =
+                  (rawId != null && rawId.isNotEmpty) ? rawId : uuid.v4();
+              final rawUpdatedAt = row.data['updated_at'];
+              final updatedAt = rawUpdatedAt != null
+                  ? row.read<DateTime>('updated_at')
+                  : DateTime.now().toUtc();
+              final rawDeleted = row.data['deleted'];
+              final deleted = rawDeleted == 1 || rawDeleted == true;
+
+              await into(taskTags).insert(
+                TaskTagsCompanion.insert(
+                  id: Value(id),
+                  updatedAt: Value(updatedAt),
+                  deleted: Value(deleted),
+                  taskId: row.read<String>('task_id'),
+                  tagId: row.read<String>('tag_id'),
+                ),
+              );
+            }
+
+            // Add is_fixed_cost to expenses if not already present.
+            final expenseColumns =
+                await customSelect("PRAGMA table_info('expenses')").get();
+            final hasIsFixedCost = expenseColumns.any(
+              (row) => row.read<String>('name') == 'is_fixed_cost',
+            );
+            if (!hasIsFixedCost) {
+              await m.addColumn(expenses, expenses.isFixedCost);
+            }
           }
         },
       );
+
+  /// Associates [tagId] with [taskId].
+  ///
+  /// If a soft-deleted row already exists for `(taskId, tagId)`, revives that
+  /// exact same row (keeping its UUID `id`) and updates `updatedAt`.
+  Future<void> addTaskTag(String taskId, String tagId) async {
+    final now = DateTime.now().toUtc();
+    final existing = await (select(taskTags)
+          ..where((t) => t.taskId.equals(taskId) & t.tagId.equals(tagId)))
+        .getSingleOrNull();
+
+    if (existing != null) {
+      await (update(taskTags)..where((t) => t.id.equals(existing.id))).write(
+        TaskTagsCompanion(
+          deleted: const Value(false),
+          updatedAt: Value(now),
+        ),
+      );
+      return;
+    }
+
+    await into(taskTags).insert(
+      TaskTagsCompanion.insert(
+        taskId: taskId,
+        tagId: tagId,
+        updatedAt: Value(now),
+      ),
+    );
+  }
+
+  /// Soft-deletes the `(taskId, tagId)` link by setting `deleted = true` and
+  /// updating `updatedAt`.
+  Future<void> removeTaskTag(String taskId, String tagId) async {
+    await (update(taskTags)
+          ..where(
+            (t) =>
+                t.taskId.equals(taskId) &
+                t.tagId.equals(tagId) &
+                t.deleted.equals(false),
+          ))
+        .write(
+      TaskTagsCompanion(
+        deleted: const Value(true),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+  }
+
+  /// Returns all non-deleted `TaskTag` rows for [taskId].
+  Future<List<TaskTag>> getTaskTagsForTask(String taskId) {
+    return (select(taskTags)
+          ..where((t) => t.taskId.equals(taskId) & t.deleted.equals(false)))
+        .get();
+  }
+
+  /// Watches all non-deleted `TaskTag` rows for [taskId].
+  Stream<List<TaskTag>> watchTaskTagsForTask(String taskId) {
+    return (select(taskTags)
+          ..where((t) => t.taskId.equals(taskId) & t.deleted.equals(false)))
+        .watch();
+  }
 }
