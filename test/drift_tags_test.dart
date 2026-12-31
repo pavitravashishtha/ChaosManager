@@ -35,6 +35,19 @@ void main() {
     expect((await tags.watchAll().first).single.name, 'College');
   });
 
+  test('a task can have several tags, removed and added again', () async {
+    await tags.setTag('task1', 'a', true);
+    await tags.setTag('task1', 'b', true);
+    expect((await tags.watchTaskTags().first)['task1'], {'a', 'b'});
+
+    await tags.setTag('task1', 'a', false);
+    expect((await tags.watchTaskTags().first)['task1'], {'b'});
+
+    await tags.setTag('task1', 'a', true);
+    expect((await tags.watchTaskTags().first)['task1'], {'a', 'b'});
+    expect(await db.select(db.taskTags).get(), hasLength(2));
+  });
+
   test('deleting a tag also deletes its sub-tags only', () async {
     await tags.add('College');
     await tags.add('Home');

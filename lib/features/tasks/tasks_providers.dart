@@ -23,3 +23,7 @@ final driftTagsProvider = Provider<DriftTags>(
 final allTagsProvider = StreamProvider<List<Tag>>(
   (ref) => ref.watch(driftTagsProvider).watchAll(),
 );
+
+final taskTagLinksProvider = StreamProvider<Map<String, Set<String>>>(
+  (ref) => ref.watch(driftTagsProvider).watchTaskTags(),
+);

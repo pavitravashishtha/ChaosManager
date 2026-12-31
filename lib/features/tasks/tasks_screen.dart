@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../contracts/task_contract.dart';
 import 'tags_screen.dart';
+import 'task_tags_dialog.dart';
 import 'tasks_providers.dart';
 import 'text_dialog.dart';
 
@@ -67,6 +68,13 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   }
 
   Widget _tile(TaskItem task) {
+    final chosen = ref.watch(taskTagLinksProvider).value?[task.id] ?? {};
+    // Deleted tags are not in this list, so their names disappear.
+    final names = [
+      for (final tag in ref.watch(allTagsProvider).value ?? [])
+        if (chosen.contains(tag.id)) tag.name,
+    ];
+
     return ListTile(
       leading: Checkbox(
         value: task.done,
@@ -79,11 +87,25 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
             ? const TextStyle(decoration: TextDecoration.lineThrough)
             : null,
       ),
+      subtitle: names.isEmpty ? null : Text(names.join(', ')),
       onTap: () => _edit(task),
-      trailing: IconButton(
-        icon: const Icon(Icons.delete_outline),
-        tooltip: 'Delete task',
-        onPressed: () => _delete(task),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: const Icon(Icons.label_outline),
+            tooltip: 'Choose tags',
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => TaskTagsDialog(task),
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete_outline),
+            tooltip: 'Delete task',
+            onPressed: () => _delete(task),
+          ),
+        ],
       ),
     );
   }
