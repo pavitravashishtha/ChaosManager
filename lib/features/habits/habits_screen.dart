@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -14,22 +16,47 @@ class HabitsScreen extends ConsumerStatefulWidget {
 }
 
 class _HabitsScreenState extends ConsumerState<HabitsScreen> {
-  final Set<String> _ensuredHabitIds = {};
+  /// Keys from [dayKeyFor] (habit id + calendar day) already ensured.
+  final Set<String> _ensuredDayKeys = {};
+  Timer? _dayCheckTimer;
+  DateTime _lastSeenDay = DateTime.now();
 
-  void _ensureTodayForHabits(List<Habit> habits) {
-    final pending = <Habit>[];
-    for (final habit in habits) {
-      if (_ensuredHabitIds.add(habit.id)) {
-        pending.add(habit);
-      }
+  @override
+  void initState() {
+    super.initState();
+    // Thin wiring only: the decision logic lives in habits_repository.dart.
+    _dayCheckTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _onDayCheckTick(DateTime.now()),
+    );
+  }
+
+  @override
+  void dispose() {
+    _dayCheckTimer?.cancel();
+    super.dispose();
+  }
+
+  void _onDayCheckTick(DateTime now) {
+    if (!mounted) return;
+    final habits = ref.read(habitsStreamProvider).asData?.value;
+    if (habits != null) _ensureTodayForHabits(habits, now);
+    if (hasCalendarDayChanged(_lastSeenDay, now)) {
+      // Rebuild tiles so "today" (checkbox, rest-day label) moves forward.
+      setState(() => _lastSeenDay = now);
     }
+  }
+
+  void _ensureTodayForHabits(List<Habit> habits, DateTime now) {
+    final pending = habitsNeedingEnsure(habits, _ensuredDayKeys, now);
     if (pending.isEmpty) return;
+    _ensuredDayKeys.addAll(pending.map((h) => dayKeyFor(h, now)));
 
     Future.microtask(() async {
       if (!mounted) return;
       final repo = ref.read(habitsRepositoryProvider);
       for (final habit in pending) {
-        await repo.ensureTodayInstance(habit);
+        await repo.ensureTodayInstance(habit, now: now);
       }
     });
   }
@@ -57,7 +84,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(child: Text('Error loading habits: $error')),
         data: (habits) {
-          _ensureTodayForHabits(habits);
+          _ensureTodayForHabits(habits, DateTime.now());
 
           if (habits.isEmpty) {
             return const Center(
