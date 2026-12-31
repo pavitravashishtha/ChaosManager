@@ -74,6 +74,14 @@ class DriftTasks implements TaskContract {
   Future<void> rename(String taskId, String title) =>
       _change(taskId, TasksCompanion(title: Value(title)));
 
+  /// Pass null to remove the date. Not for habit tasks.
+  Future<void> setDate(String taskId, DateTime? date) => _change(
+        taskId,
+        TasksCompanion(
+          scheduledDate: Value(date == null ? null : _dayOnly(date)),
+        ),
+      );
+
   /// Hides the task but keeps the row, so sync can pass the deletion on.
   Future<void> delete(String taskId) =>
       _change(taskId, const TasksCompanion(deleted: Value(true)));

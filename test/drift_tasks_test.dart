@@ -45,6 +45,18 @@ void main() {
     expect((await tasks.watchDay(day).first).single.done, false);
   });
 
+  test('a date can be set and removed', () async {
+    await tasks.add('Study');
+    final id = (await tasks.watchAll().first).single.id;
+
+    await tasks.setDate(id, DateTime(2027, 1, 5, 14));
+    expect((await tasks.watchDay(day).first).single.date, day);
+
+    await tasks.setDate(id, null);
+    expect(await tasks.watchDay(day).first, isEmpty);
+    expect((await tasks.watchAll().first).single.date, null);
+  });
+
   test('a task can be renamed', () async {
     await tasks.add('Stdy');
     final id = (await tasks.watchAll().first).single.id;

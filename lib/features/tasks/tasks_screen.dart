@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,9 +19,33 @@ class TasksScreen extends ConsumerStatefulWidget {
 class _TasksScreenState extends ConsumerState<TasksScreen> {
   final _title = TextEditingController();
   final _focus = FocusNode();
+  bool _todayOnly = true;
+  Timer? _midnight;
+
+  @override
+  void initState() {
+    super.initState();
+    _waitForMidnight();
+  }
+
+  /// Redraws when the day changes, so Today stays correct.
+  void _waitForMidnight() {
+    final now = DateTime.now();
+    final next = DateTime(now.year, now.month, now.day + 1);
+    _midnight = Timer(next.difference(now), () {
+      setState(() {});
+      _waitForMidnight();
+    });
+  }
+
+  DateTime get _today {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
+  }
 
   @override
   void dispose() {
+    _midnight?.cancel();
     _title.dispose();
     _focus.dispose();
     super.dispose();
@@ -31,7 +57,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
 
     _title.clear();
     _focus.requestFocus(); // Ready for the next task.
-    await ref.read(driftTasksProvider).add(title);
+    await ref
+        .read(driftTasksProvider)
+        .add(title, date: _todayOnly ? _today : null);
   }
 
   Future<void> _edit(TaskItem task) async {
@@ -67,12 +95,46 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
     await ref.read(driftTasksProvider).delete(task.id);
   }
 
+  Future<void> _pickDate(TaskItem task) async {
+    final tasks = ref.read(driftTasksProvider);
+    final date = await showDatePicker(
+      context: context,
+      initialDate: task.date ?? _today,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+    );
+    if (date == null) return;
+
+    await tasks.setDate(task.id, date);
+  }
+
+  void _menu(String choice, TaskItem task) {
+    switch (choice) {
+      case 'date':
+        _pickDate(task);
+      case 'noDate':
+        ref.read(driftTasksProvider).setDate(task.id, null);
+      case 'tags':
+        showDialog<void>(
+          context: context,
+          builder: (_) => TaskTagsDialog(task),
+        );
+      case 'delete':
+        _delete(task);
+    }
+  }
+
   Widget _tile(TaskItem task) {
     final chosen = ref.watch(taskTagLinksProvider).value?[task.id] ?? {};
     // Deleted tags are not in this list, so their names disappear.
     final names = [
       for (final tag in ref.watch(allTagsProvider).value ?? [])
         if (chosen.contains(tag.id)) tag.name,
+    ];
+    final details = [
+      if (!_todayOnly && task.date != null)
+        MaterialLocalizations.of(context).formatMediumDate(task.date!),
+      ...names,
     ];
 
     return ListTile(
@@ -87,24 +149,19 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
             ? const TextStyle(decoration: TextDecoration.lineThrough)
             : null,
       ),
-      subtitle: names.isEmpty ? null : Text(names.join(', ')),
+      subtitle: details.isEmpty ? null : Text(details.join(', ')),
       onTap: () => _edit(task),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            icon: const Icon(Icons.label_outline),
-            tooltip: 'Choose tags',
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (_) => TaskTagsDialog(task),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.delete_outline),
-            tooltip: 'Delete task',
-            onPressed: () => _delete(task),
-          ),
+      trailing: PopupMenuButton<String>(
+        tooltip: 'Task options',
+        onSelected: (choice) => _menu(choice, task),
+        itemBuilder: (_) => [
+          // A habit task's date belongs to its habit.
+          if (task.habitId == null)
+            const PopupMenuItem(value: 'date', child: Text('Set date')),
+          if (task.habitId == null && task.date != null)
+            const PopupMenuItem(value: 'noDate', child: Text('Remove date')),
+          const PopupMenuItem(value: 'tags', child: Text('Choose tags')),
+          const PopupMenuItem(value: 'delete', child: Text('Delete')),
         ],
       ),
     );
@@ -112,7 +169,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tasks = ref.watch(allTasksProvider);
+    final tasks = _todayOnly
+        ? ref.watch(dayTasksProvider(_today))
+        : ref.watch(allTasksProvider);
 
     return Column(
       children: [
@@ -147,10 +206,23 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
             ],
           ),
         ),
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: true, label: Text('Today')),
+            ButtonSegment(value: false, label: Text('All')),
+          ],
+          selected: {_todayOnly},
+          onSelectionChanged: (choice) =>
+              setState(() => _todayOnly = choice.first),
+        ),
         Expanded(
           child: tasks.when(
             data: (items) => items.isEmpty
-                ? const Center(child: Text('No tasks yet'))
+                ? Center(
+                    child: Text(
+                      _todayOnly ? 'Nothing for today' : 'No tasks yet',
+                    ),
+                  )
                 : ListView.builder(
                     itemCount: items.length,
                     itemBuilder: (context, i) => _tile(items[i]),
