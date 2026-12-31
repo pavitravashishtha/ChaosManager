@@ -1290,23 +1290,15 @@ class $TaskTagsTable extends TaskTags with TableInfo<$TaskTagsTable, TaskTag> {
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $TaskTagsTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
-  late final GeneratedColumn<String> taskId = GeneratedColumn<String>(
-    'task_id',
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
     aliasedName,
     false,
     type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _tagIdMeta = const VerificationMeta('tagId');
-  @override
-  late final GeneratedColumn<String> tagId = GeneratedColumn<String>(
-    'tag_id',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
+    requiredDuringInsert: false,
+    clientDefault: () => const Uuid().v4(),
   );
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
@@ -1335,8 +1327,26 @@ class $TaskTagsTable extends TaskTags with TableInfo<$TaskTagsTable, TaskTag> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
   @override
-  List<GeneratedColumn> get $columns => [taskId, tagId, updatedAt, deleted];
+  late final GeneratedColumn<String> taskId = GeneratedColumn<String>(
+    'task_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _tagIdMeta = const VerificationMeta('tagId');
+  @override
+  late final GeneratedColumn<String> tagId = GeneratedColumn<String>(
+    'tag_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, updatedAt, deleted, taskId, tagId];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1349,6 +1359,21 @@ class $TaskTagsTable extends TaskTags with TableInfo<$TaskTagsTable, TaskTag> {
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted')) {
+      context.handle(
+        _deletedMeta,
+        deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta),
+      );
+    }
     if (data.containsKey('task_id')) {
       context.handle(
         _taskIdMeta,
@@ -1365,34 +1390,22 @@ class $TaskTagsTable extends TaskTags with TableInfo<$TaskTagsTable, TaskTag> {
     } else if (isInserting) {
       context.missing(_tagIdMeta);
     }
-    if (data.containsKey('updated_at')) {
-      context.handle(
-        _updatedAtMeta,
-        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
-      );
-    }
-    if (data.containsKey('deleted')) {
-      context.handle(
-        _deletedMeta,
-        deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta),
-      );
-    }
     return context;
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {taskId, tagId};
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {taskId, tagId},
+  ];
   @override
   TaskTag map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return TaskTag(
-      taskId: attachedDatabase.typeMapping.read(
+      id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}task_id'],
-      )!,
-      tagId: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}tag_id'],
+        data['${effectivePrefix}id'],
       )!,
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
@@ -1401,6 +1414,14 @@ class $TaskTagsTable extends TaskTags with TableInfo<$TaskTagsTable, TaskTag> {
       deleted: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}deleted'],
+      )!,
+      taskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}task_id'],
+      )!,
+      tagId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tag_id'],
       )!,
     );
   }
@@ -1412,32 +1433,36 @@ class $TaskTagsTable extends TaskTags with TableInfo<$TaskTagsTable, TaskTag> {
 }
 
 class TaskTag extends DataClass implements Insertable<TaskTag> {
-  final String taskId;
-  final String tagId;
+  final String id;
   final DateTime updatedAt;
   final bool deleted;
+  final String taskId;
+  final String tagId;
   const TaskTag({
-    required this.taskId,
-    required this.tagId,
+    required this.id,
     required this.updatedAt,
     required this.deleted,
+    required this.taskId,
+    required this.tagId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['task_id'] = Variable<String>(taskId);
-    map['tag_id'] = Variable<String>(tagId);
+    map['id'] = Variable<String>(id);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     map['deleted'] = Variable<bool>(deleted);
+    map['task_id'] = Variable<String>(taskId);
+    map['tag_id'] = Variable<String>(tagId);
     return map;
   }
 
   TaskTagsCompanion toCompanion(bool nullToAbsent) {
     return TaskTagsCompanion(
-      taskId: Value(taskId),
-      tagId: Value(tagId),
+      id: Value(id),
       updatedAt: Value(updatedAt),
       deleted: Value(deleted),
+      taskId: Value(taskId),
+      tagId: Value(tagId),
     );
   }
 
@@ -1447,115 +1472,129 @@ class TaskTag extends DataClass implements Insertable<TaskTag> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return TaskTag(
-      taskId: serializer.fromJson<String>(json['taskId']),
-      tagId: serializer.fromJson<String>(json['tagId']),
+      id: serializer.fromJson<String>(json['id']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deleted: serializer.fromJson<bool>(json['deleted']),
+      taskId: serializer.fromJson<String>(json['taskId']),
+      tagId: serializer.fromJson<String>(json['tagId']),
     );
   }
   @override
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'taskId': serializer.toJson<String>(taskId),
-      'tagId': serializer.toJson<String>(tagId),
+      'id': serializer.toJson<String>(id),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deleted': serializer.toJson<bool>(deleted),
+      'taskId': serializer.toJson<String>(taskId),
+      'tagId': serializer.toJson<String>(tagId),
     };
   }
 
   TaskTag copyWith({
-    String? taskId,
-    String? tagId,
+    String? id,
     DateTime? updatedAt,
     bool? deleted,
+    String? taskId,
+    String? tagId,
   }) => TaskTag(
-    taskId: taskId ?? this.taskId,
-    tagId: tagId ?? this.tagId,
+    id: id ?? this.id,
     updatedAt: updatedAt ?? this.updatedAt,
     deleted: deleted ?? this.deleted,
+    taskId: taskId ?? this.taskId,
+    tagId: tagId ?? this.tagId,
   );
   TaskTag copyWithCompanion(TaskTagsCompanion data) {
     return TaskTag(
-      taskId: data.taskId.present ? data.taskId.value : this.taskId,
-      tagId: data.tagId.present ? data.tagId.value : this.tagId,
+      id: data.id.present ? data.id.value : this.id,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deleted: data.deleted.present ? data.deleted.value : this.deleted,
+      taskId: data.taskId.present ? data.taskId.value : this.taskId,
+      tagId: data.tagId.present ? data.tagId.value : this.tagId,
     );
   }
 
   @override
   String toString() {
     return (StringBuffer('TaskTag(')
-          ..write('taskId: $taskId, ')
-          ..write('tagId: $tagId, ')
+          ..write('id: $id, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('deleted: $deleted')
+          ..write('deleted: $deleted, ')
+          ..write('taskId: $taskId, ')
+          ..write('tagId: $tagId')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(taskId, tagId, updatedAt, deleted);
+  int get hashCode => Object.hash(id, updatedAt, deleted, taskId, tagId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is TaskTag &&
-          other.taskId == this.taskId &&
-          other.tagId == this.tagId &&
+          other.id == this.id &&
           other.updatedAt == this.updatedAt &&
-          other.deleted == this.deleted);
+          other.deleted == this.deleted &&
+          other.taskId == this.taskId &&
+          other.tagId == this.tagId);
 }
 
 class TaskTagsCompanion extends UpdateCompanion<TaskTag> {
-  final Value<String> taskId;
-  final Value<String> tagId;
+  final Value<String> id;
   final Value<DateTime> updatedAt;
   final Value<bool> deleted;
+  final Value<String> taskId;
+  final Value<String> tagId;
   final Value<int> rowid;
   const TaskTagsCompanion({
-    this.taskId = const Value.absent(),
-    this.tagId = const Value.absent(),
+    this.id = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deleted = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.tagId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TaskTagsCompanion.insert({
-    required String taskId,
-    required String tagId,
+    this.id = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deleted = const Value.absent(),
+    required String taskId,
+    required String tagId,
     this.rowid = const Value.absent(),
   }) : taskId = Value(taskId),
        tagId = Value(tagId);
   static Insertable<TaskTag> custom({
-    Expression<String>? taskId,
-    Expression<String>? tagId,
+    Expression<String>? id,
     Expression<DateTime>? updatedAt,
     Expression<bool>? deleted,
+    Expression<String>? taskId,
+    Expression<String>? tagId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
-      if (taskId != null) 'task_id': taskId,
-      if (tagId != null) 'tag_id': tagId,
+      if (id != null) 'id': id,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deleted != null) 'deleted': deleted,
+      if (taskId != null) 'task_id': taskId,
+      if (tagId != null) 'tag_id': tagId,
       if (rowid != null) 'rowid': rowid,
     });
   }
 
   TaskTagsCompanion copyWith({
-    Value<String>? taskId,
-    Value<String>? tagId,
+    Value<String>? id,
     Value<DateTime>? updatedAt,
     Value<bool>? deleted,
+    Value<String>? taskId,
+    Value<String>? tagId,
     Value<int>? rowid,
   }) {
     return TaskTagsCompanion(
-      taskId: taskId ?? this.taskId,
-      tagId: tagId ?? this.tagId,
+      id: id ?? this.id,
       updatedAt: updatedAt ?? this.updatedAt,
       deleted: deleted ?? this.deleted,
+      taskId: taskId ?? this.taskId,
+      tagId: tagId ?? this.tagId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1563,17 +1602,20 @@ class TaskTagsCompanion extends UpdateCompanion<TaskTag> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    if (taskId.present) {
-      map['task_id'] = Variable<String>(taskId.value);
-    }
-    if (tagId.present) {
-      map['tag_id'] = Variable<String>(tagId.value);
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
     }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
     if (deleted.present) {
       map['deleted'] = Variable<bool>(deleted.value);
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<String>(taskId.value);
+    }
+    if (tagId.present) {
+      map['tag_id'] = Variable<String>(tagId.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -1584,10 +1626,11 @@ class TaskTagsCompanion extends UpdateCompanion<TaskTag> {
   @override
   String toString() {
     return (StringBuffer('TaskTagsCompanion(')
-          ..write('taskId: $taskId, ')
-          ..write('tagId: $tagId, ')
+          ..write('id: $id, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deleted: $deleted, ')
+          ..write('taskId: $taskId, ')
+          ..write('tagId: $tagId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2154,7 +2197,8 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
   }
 }
 
-class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
+class $ExpensesTable extends Expenses
+    with TableInfo<$ExpensesTable, ExpenseRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -2254,6 +2298,21 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _isFixedCostMeta = const VerificationMeta(
+    'isFixedCost',
+  );
+  @override
+  late final GeneratedColumn<bool> isFixedCost = GeneratedColumn<bool>(
+    'is_fixed_cost',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_fixed_cost" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2265,6 +2324,7 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
     date,
     note,
     paymentMethod,
+    isFixedCost,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2273,7 +2333,7 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
   static const String $name = 'expenses';
   @override
   VerificationContext validateIntegrity(
-    Insertable<Expense> instance, {
+    Insertable<ExpenseRow> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -2339,15 +2399,24 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
         ),
       );
     }
+    if (data.containsKey('is_fixed_cost')) {
+      context.handle(
+        _isFixedCostMeta,
+        isFixedCost.isAcceptableOrUnknown(
+          data['is_fixed_cost']!,
+          _isFixedCostMeta,
+        ),
+      );
+    }
     return context;
   }
 
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Expense map(Map<String, dynamic> data, {String? tablePrefix}) {
+  ExpenseRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return Expense(
+    return ExpenseRow(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -2384,6 +2453,10 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
         DriftSqlType.string,
         data['${effectivePrefix}payment_method'],
       ),
+      isFixedCost: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_fixed_cost'],
+      )!,
     );
   }
 
@@ -2393,7 +2466,7 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
   }
 }
 
-class Expense extends DataClass implements Insertable<Expense> {
+class ExpenseRow extends DataClass implements Insertable<ExpenseRow> {
   final String id;
   final DateTime updatedAt;
   final bool deleted;
@@ -2403,7 +2476,8 @@ class Expense extends DataClass implements Insertable<Expense> {
   final DateTime date;
   final String? note;
   final String? paymentMethod;
-  const Expense({
+  final bool isFixedCost;
+  const ExpenseRow({
     required this.id,
     required this.updatedAt,
     required this.deleted,
@@ -2413,6 +2487,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     required this.date,
     this.note,
     this.paymentMethod,
+    required this.isFixedCost,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2434,6 +2509,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     if (!nullToAbsent || paymentMethod != null) {
       map['payment_method'] = Variable<String>(paymentMethod);
     }
+    map['is_fixed_cost'] = Variable<bool>(isFixedCost);
     return map;
   }
 
@@ -2454,15 +2530,16 @@ class Expense extends DataClass implements Insertable<Expense> {
       paymentMethod: paymentMethod == null && nullToAbsent
           ? const Value.absent()
           : Value(paymentMethod),
+      isFixedCost: Value(isFixedCost),
     );
   }
 
-  factory Expense.fromJson(
+  factory ExpenseRow.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return Expense(
+    return ExpenseRow(
       id: serializer.fromJson<String>(json['id']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deleted: serializer.fromJson<bool>(json['deleted']),
@@ -2472,6 +2549,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       date: serializer.fromJson<DateTime>(json['date']),
       note: serializer.fromJson<String?>(json['note']),
       paymentMethod: serializer.fromJson<String?>(json['paymentMethod']),
+      isFixedCost: serializer.fromJson<bool>(json['isFixedCost']),
     );
   }
   @override
@@ -2487,10 +2565,11 @@ class Expense extends DataClass implements Insertable<Expense> {
       'date': serializer.toJson<DateTime>(date),
       'note': serializer.toJson<String?>(note),
       'paymentMethod': serializer.toJson<String?>(paymentMethod),
+      'isFixedCost': serializer.toJson<bool>(isFixedCost),
     };
   }
 
-  Expense copyWith({
+  ExpenseRow copyWith({
     String? id,
     DateTime? updatedAt,
     bool? deleted,
@@ -2500,7 +2579,8 @@ class Expense extends DataClass implements Insertable<Expense> {
     DateTime? date,
     Value<String?> note = const Value.absent(),
     Value<String?> paymentMethod = const Value.absent(),
-  }) => Expense(
+    bool? isFixedCost,
+  }) => ExpenseRow(
     id: id ?? this.id,
     updatedAt: updatedAt ?? this.updatedAt,
     deleted: deleted ?? this.deleted,
@@ -2512,9 +2592,10 @@ class Expense extends DataClass implements Insertable<Expense> {
     paymentMethod: paymentMethod.present
         ? paymentMethod.value
         : this.paymentMethod,
+    isFixedCost: isFixedCost ?? this.isFixedCost,
   );
-  Expense copyWithCompanion(ExpensesCompanion data) {
-    return Expense(
+  ExpenseRow copyWithCompanion(ExpensesCompanion data) {
+    return ExpenseRow(
       id: data.id.present ? data.id.value : this.id,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deleted: data.deleted.present ? data.deleted.value : this.deleted,
@@ -2528,12 +2609,15 @@ class Expense extends DataClass implements Insertable<Expense> {
       paymentMethod: data.paymentMethod.present
           ? data.paymentMethod.value
           : this.paymentMethod,
+      isFixedCost: data.isFixedCost.present
+          ? data.isFixedCost.value
+          : this.isFixedCost,
     );
   }
 
   @override
   String toString() {
-    return (StringBuffer('Expense(')
+    return (StringBuffer('ExpenseRow(')
           ..write('id: $id, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deleted: $deleted, ')
@@ -2542,7 +2626,8 @@ class Expense extends DataClass implements Insertable<Expense> {
           ..write('teamId: $teamId, ')
           ..write('date: $date, ')
           ..write('note: $note, ')
-          ..write('paymentMethod: $paymentMethod')
+          ..write('paymentMethod: $paymentMethod, ')
+          ..write('isFixedCost: $isFixedCost')
           ..write(')'))
         .toString();
   }
@@ -2558,11 +2643,12 @@ class Expense extends DataClass implements Insertable<Expense> {
     date,
     note,
     paymentMethod,
+    isFixedCost,
   );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is Expense &&
+      (other is ExpenseRow &&
           other.id == this.id &&
           other.updatedAt == this.updatedAt &&
           other.deleted == this.deleted &&
@@ -2571,10 +2657,11 @@ class Expense extends DataClass implements Insertable<Expense> {
           other.teamId == this.teamId &&
           other.date == this.date &&
           other.note == this.note &&
-          other.paymentMethod == this.paymentMethod);
+          other.paymentMethod == this.paymentMethod &&
+          other.isFixedCost == this.isFixedCost);
 }
 
-class ExpensesCompanion extends UpdateCompanion<Expense> {
+class ExpensesCompanion extends UpdateCompanion<ExpenseRow> {
   final Value<String> id;
   final Value<DateTime> updatedAt;
   final Value<bool> deleted;
@@ -2584,6 +2671,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
   final Value<DateTime> date;
   final Value<String?> note;
   final Value<String?> paymentMethod;
+  final Value<bool> isFixedCost;
   final Value<int> rowid;
   const ExpensesCompanion({
     this.id = const Value.absent(),
@@ -2595,6 +2683,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     this.date = const Value.absent(),
     this.note = const Value.absent(),
     this.paymentMethod = const Value.absent(),
+    this.isFixedCost = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ExpensesCompanion.insert({
@@ -2607,10 +2696,11 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     required DateTime date,
     this.note = const Value.absent(),
     this.paymentMethod = const Value.absent(),
+    this.isFixedCost = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : amountPaise = Value(amountPaise),
        date = Value(date);
-  static Insertable<Expense> custom({
+  static Insertable<ExpenseRow> custom({
     Expression<String>? id,
     Expression<DateTime>? updatedAt,
     Expression<bool>? deleted,
@@ -2620,6 +2710,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Expression<DateTime>? date,
     Expression<String>? note,
     Expression<String>? paymentMethod,
+    Expression<bool>? isFixedCost,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2632,6 +2723,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       if (date != null) 'date': date,
       if (note != null) 'note': note,
       if (paymentMethod != null) 'payment_method': paymentMethod,
+      if (isFixedCost != null) 'is_fixed_cost': isFixedCost,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2646,6 +2738,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Value<DateTime>? date,
     Value<String?>? note,
     Value<String?>? paymentMethod,
+    Value<bool>? isFixedCost,
     Value<int>? rowid,
   }) {
     return ExpensesCompanion(
@@ -2658,6 +2751,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       date: date ?? this.date,
       note: note ?? this.note,
       paymentMethod: paymentMethod ?? this.paymentMethod,
+      isFixedCost: isFixedCost ?? this.isFixedCost,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2692,6 +2786,9 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     if (paymentMethod.present) {
       map['payment_method'] = Variable<String>(paymentMethod.value);
     }
+    if (isFixedCost.present) {
+      map['is_fixed_cost'] = Variable<bool>(isFixedCost.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2710,13 +2807,14 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
           ..write('date: $date, ')
           ..write('note: $note, ')
           ..write('paymentMethod: $paymentMethod, ')
+          ..write('isFixedCost: $isFixedCost, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
 }
 
-class $BudgetsTable extends Budgets with TableInfo<$BudgetsTable, Budget> {
+class $BudgetsTable extends Budgets with TableInfo<$BudgetsTable, BudgetRow> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -2803,7 +2901,7 @@ class $BudgetsTable extends Budgets with TableInfo<$BudgetsTable, Budget> {
   static const String $name = 'budgets';
   @override
   VerificationContext validateIntegrity(
-    Insertable<Budget> instance, {
+    Insertable<BudgetRow> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -2851,9 +2949,9 @@ class $BudgetsTable extends Budgets with TableInfo<$BudgetsTable, Budget> {
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Budget map(Map<String, dynamic> data, {String? tablePrefix}) {
+  BudgetRow map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return Budget(
+    return BudgetRow(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -2887,14 +2985,14 @@ class $BudgetsTable extends Budgets with TableInfo<$BudgetsTable, Budget> {
   }
 }
 
-class Budget extends DataClass implements Insertable<Budget> {
+class BudgetRow extends DataClass implements Insertable<BudgetRow> {
   final String id;
   final DateTime updatedAt;
   final bool deleted;
   final String month;
   final String? tagId;
   final int limitPaise;
-  const Budget({
+  const BudgetRow({
     required this.id,
     required this.updatedAt,
     required this.deleted,
@@ -2929,12 +3027,12 @@ class Budget extends DataClass implements Insertable<Budget> {
     );
   }
 
-  factory Budget.fromJson(
+  factory BudgetRow.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return Budget(
+    return BudgetRow(
       id: serializer.fromJson<String>(json['id']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deleted: serializer.fromJson<bool>(json['deleted']),
@@ -2956,14 +3054,14 @@ class Budget extends DataClass implements Insertable<Budget> {
     };
   }
 
-  Budget copyWith({
+  BudgetRow copyWith({
     String? id,
     DateTime? updatedAt,
     bool? deleted,
     String? month,
     Value<String?> tagId = const Value.absent(),
     int? limitPaise,
-  }) => Budget(
+  }) => BudgetRow(
     id: id ?? this.id,
     updatedAt: updatedAt ?? this.updatedAt,
     deleted: deleted ?? this.deleted,
@@ -2971,8 +3069,8 @@ class Budget extends DataClass implements Insertable<Budget> {
     tagId: tagId.present ? tagId.value : this.tagId,
     limitPaise: limitPaise ?? this.limitPaise,
   );
-  Budget copyWithCompanion(BudgetsCompanion data) {
-    return Budget(
+  BudgetRow copyWithCompanion(BudgetsCompanion data) {
+    return BudgetRow(
       id: data.id.present ? data.id.value : this.id,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deleted: data.deleted.present ? data.deleted.value : this.deleted,
@@ -2986,7 +3084,7 @@ class Budget extends DataClass implements Insertable<Budget> {
 
   @override
   String toString() {
-    return (StringBuffer('Budget(')
+    return (StringBuffer('BudgetRow(')
           ..write('id: $id, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deleted: $deleted, ')
@@ -3003,7 +3101,7 @@ class Budget extends DataClass implements Insertable<Budget> {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is Budget &&
+      (other is BudgetRow &&
           other.id == this.id &&
           other.updatedAt == this.updatedAt &&
           other.deleted == this.deleted &&
@@ -3012,7 +3110,7 @@ class Budget extends DataClass implements Insertable<Budget> {
           other.limitPaise == this.limitPaise);
 }
 
-class BudgetsCompanion extends UpdateCompanion<Budget> {
+class BudgetsCompanion extends UpdateCompanion<BudgetRow> {
   final Value<String> id;
   final Value<DateTime> updatedAt;
   final Value<bool> deleted;
@@ -3039,7 +3137,7 @@ class BudgetsCompanion extends UpdateCompanion<Budget> {
     this.rowid = const Value.absent(),
   }) : month = Value(month),
        limitPaise = Value(limitPaise);
-  static Insertable<Budget> custom({
+  static Insertable<BudgetRow> custom({
     Expression<String>? id,
     Expression<DateTime>? updatedAt,
     Expression<bool>? deleted,
@@ -3759,17 +3857,19 @@ typedef $$TasksTableProcessedTableManager =
       PrefetchHooks Function()
     >;
 typedef $$TaskTagsTableCreateCompanionBuilder = TaskTagsCompanion Function({
-  required String taskId,
-  required String tagId,
+  Value<String> id,
   Value<DateTime> updatedAt,
   Value<bool> deleted,
+  required String taskId,
+  required String tagId,
   Value<int> rowid,
 });
 typedef $$TaskTagsTableUpdateCompanionBuilder = TaskTagsCompanion Function({
-  Value<String> taskId,
-  Value<String> tagId,
+  Value<String> id,
   Value<DateTime> updatedAt,
   Value<bool> deleted,
+  Value<String> taskId,
+  Value<String> tagId,
   Value<int> rowid,
 });
 
@@ -3782,13 +3882,8 @@ class $$TaskTagsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<String> get taskId => $composableBuilder(
-    column: $table.taskId,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get tagId => $composableBuilder(
-    column: $table.tagId,
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3799,6 +3894,16 @@ class $$TaskTagsTableFilterComposer
 
   ColumnFilters<bool> get deleted => $composableBuilder(
     column: $table.deleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tagId => $composableBuilder(
+    column: $table.tagId,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3812,13 +3917,8 @@ class $$TaskTagsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<String> get taskId => $composableBuilder(
-    column: $table.taskId,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get tagId => $composableBuilder(
-    column: $table.tagId,
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -3829,6 +3929,16 @@ class $$TaskTagsTableOrderingComposer
 
   ColumnOrderings<bool> get deleted => $composableBuilder(
     column: $table.deleted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tagId => $composableBuilder(
+    column: $table.tagId,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -3842,17 +3952,20 @@ class $$TaskTagsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get taskId =>
-      $composableBuilder(column: $table.taskId, builder: (column) => column);
-
-  GeneratedColumn<String> get tagId =>
-      $composableBuilder(column: $table.tagId, builder: (column) => column);
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
   GeneratedColumn<bool> get deleted =>
       $composableBuilder(column: $table.deleted, builder: (column) => column);
+
+  GeneratedColumn<String> get taskId =>
+      $composableBuilder(column: $table.taskId, builder: (column) => column);
+
+  GeneratedColumn<String> get tagId =>
+      $composableBuilder(column: $table.tagId, builder: (column) => column);
 }
 
 class $$TaskTagsTableTableManager
@@ -3883,30 +3996,34 @@ class $$TaskTagsTableTableManager
               $$TaskTagsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
-                Value<String> taskId = const Value.absent(),
-                Value<String> tagId = const Value.absent(),
+                Value<String> id = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<bool> deleted = const Value.absent(),
+                Value<String> taskId = const Value.absent(),
+                Value<String> tagId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TaskTagsCompanion(
-                taskId: taskId,
-                tagId: tagId,
+                id: id,
                 updatedAt: updatedAt,
                 deleted: deleted,
+                taskId: taskId,
+                tagId: tagId,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
-                required String taskId,
-                required String tagId,
+                Value<String> id = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<bool> deleted = const Value.absent(),
+                required String taskId,
+                required String tagId,
                 Value<int> rowid = const Value.absent(),
               }) => TaskTagsCompanion.insert(
-                taskId: taskId,
-                tagId: tagId,
+                id: id,
                 updatedAt: updatedAt,
                 deleted: deleted,
+                taskId: taskId,
+                tagId: tagId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -4229,6 +4346,7 @@ typedef $$ExpensesTableCreateCompanionBuilder = ExpensesCompanion Function({
   required DateTime date,
   Value<String?> note,
   Value<String?> paymentMethod,
+  Value<bool> isFixedCost,
   Value<int> rowid,
 });
 typedef $$ExpensesTableUpdateCompanionBuilder = ExpensesCompanion Function({
@@ -4241,6 +4359,7 @@ typedef $$ExpensesTableUpdateCompanionBuilder = ExpensesCompanion Function({
   Value<DateTime> date,
   Value<String?> note,
   Value<String?> paymentMethod,
+  Value<bool> isFixedCost,
   Value<int> rowid,
 });
 
@@ -4295,6 +4414,11 @@ class $$ExpensesTableFilterComposer
 
   ColumnFilters<String> get paymentMethod => $composableBuilder(
     column: $table.paymentMethod,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isFixedCost => $composableBuilder(
+    column: $table.isFixedCost,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -4352,6 +4476,11 @@ class $$ExpensesTableOrderingComposer
     column: $table.paymentMethod,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get isFixedCost => $composableBuilder(
+    column: $table.isFixedCost,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ExpensesTableAnnotationComposer
@@ -4393,6 +4522,11 @@ class $$ExpensesTableAnnotationComposer
     column: $table.paymentMethod,
     builder: (column) => column,
   );
+
+  GeneratedColumn<bool> get isFixedCost => $composableBuilder(
+    column: $table.isFixedCost,
+    builder: (column) => column,
+  );
 }
 
 class $$ExpensesTableTableManager
@@ -4400,14 +4534,17 @@ class $$ExpensesTableTableManager
         RootTableManager<
           _$AppDatabase,
           $ExpensesTable,
-          Expense,
+          ExpenseRow,
           $$ExpensesTableFilterComposer,
           $$ExpensesTableOrderingComposer,
           $$ExpensesTableAnnotationComposer,
           $$ExpensesTableCreateCompanionBuilder,
           $$ExpensesTableUpdateCompanionBuilder,
-          (Expense, BaseReferences<_$AppDatabase, $ExpensesTable, Expense>),
-          Expense,
+          (
+            ExpenseRow,
+            BaseReferences<_$AppDatabase, $ExpensesTable, ExpenseRow>,
+          ),
+          ExpenseRow,
           PrefetchHooks Function()
         > {
   $$ExpensesTableTableManager(_$AppDatabase db, $ExpensesTable table)
@@ -4432,6 +4569,7 @@ class $$ExpensesTableTableManager
                 Value<DateTime> date = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<String?> paymentMethod = const Value.absent(),
+                Value<bool> isFixedCost = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExpensesCompanion(
                 id: id,
@@ -4443,6 +4581,7 @@ class $$ExpensesTableTableManager
                 date: date,
                 note: note,
                 paymentMethod: paymentMethod,
+                isFixedCost: isFixedCost,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -4456,6 +4595,7 @@ class $$ExpensesTableTableManager
                 required DateTime date,
                 Value<String?> note = const Value.absent(),
                 Value<String?> paymentMethod = const Value.absent(),
+                Value<bool> isFixedCost = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExpensesCompanion.insert(
                 id: id,
@@ -4467,13 +4607,14 @@ class $$ExpensesTableTableManager
                 date: date,
                 note: note,
                 paymentMethod: paymentMethod,
+                isFixedCost: isFixedCost,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$ExpensesTable, Expense>(table),
-                  BaseReferences<_$AppDatabase, $ExpensesTable, Expense>(
+                  e.readTable<$ExpensesTable, ExpenseRow>(table),
+                  BaseReferences<_$AppDatabase, $ExpensesTable, ExpenseRow>(
                     db,
                     table,
                     e,
@@ -4490,14 +4631,14 @@ typedef $$ExpensesTableProcessedTableManager =
     ProcessedTableManager<
       _$AppDatabase,
       $ExpensesTable,
-      Expense,
+      ExpenseRow,
       $$ExpensesTableFilterComposer,
       $$ExpensesTableOrderingComposer,
       $$ExpensesTableAnnotationComposer,
       $$ExpensesTableCreateCompanionBuilder,
       $$ExpensesTableUpdateCompanionBuilder,
-      (Expense, BaseReferences<_$AppDatabase, $ExpensesTable, Expense>),
-      Expense,
+      (ExpenseRow, BaseReferences<_$AppDatabase, $ExpensesTable, ExpenseRow>),
+      ExpenseRow,
       PrefetchHooks Function()
     >;
 typedef $$BudgetsTableCreateCompanionBuilder = BudgetsCompanion Function({
@@ -4634,14 +4775,14 @@ class $$BudgetsTableTableManager
         RootTableManager<
           _$AppDatabase,
           $BudgetsTable,
-          Budget,
+          BudgetRow,
           $$BudgetsTableFilterComposer,
           $$BudgetsTableOrderingComposer,
           $$BudgetsTableAnnotationComposer,
           $$BudgetsTableCreateCompanionBuilder,
           $$BudgetsTableUpdateCompanionBuilder,
-          (Budget, BaseReferences<_$AppDatabase, $BudgetsTable, Budget>),
-          Budget,
+          (BudgetRow, BaseReferences<_$AppDatabase, $BudgetsTable, BudgetRow>),
+          BudgetRow,
           PrefetchHooks Function()
         > {
   $$BudgetsTableTableManager(_$AppDatabase db, $BudgetsTable table)
@@ -4694,8 +4835,8 @@ class $$BudgetsTableTableManager
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<$BudgetsTable, Budget>(table),
-                  BaseReferences<_$AppDatabase, $BudgetsTable, Budget>(
+                  e.readTable<$BudgetsTable, BudgetRow>(table),
+                  BaseReferences<_$AppDatabase, $BudgetsTable, BudgetRow>(
                     db,
                     table,
                     e,
@@ -4712,14 +4853,14 @@ typedef $$BudgetsTableProcessedTableManager =
     ProcessedTableManager<
       _$AppDatabase,
       $BudgetsTable,
-      Budget,
+      BudgetRow,
       $$BudgetsTableFilterComposer,
       $$BudgetsTableOrderingComposer,
       $$BudgetsTableAnnotationComposer,
       $$BudgetsTableCreateCompanionBuilder,
       $$BudgetsTableUpdateCompanionBuilder,
-      (Budget, BaseReferences<_$AppDatabase, $BudgetsTable, Budget>),
-      Budget,
+      (BudgetRow, BaseReferences<_$AppDatabase, $BudgetsTable, BudgetRow>),
+      BudgetRow,
       PrefetchHooks Function()
     >;
 
