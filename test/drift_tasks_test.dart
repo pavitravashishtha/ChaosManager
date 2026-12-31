@@ -1,0 +1,57 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:planner/data/database.dart';
+import 'package:planner/features/tasks/drift_tasks.dart';
+
+void main() {
+  late AppDatabase db;
+  late DriftTasks tasks;
+  final day = DateTime(2027, 1, 5);
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    tasks = DriftTasks(db);
+  });
+
+  tearDown(() => db.close());
+
+  test('an added task appears on its day only', () async {
+    await tasks.add('Study', date: DateTime(2027, 1, 5, 18, 30));
+
+    final items = await tasks.watchDay(day).first;
+    expect(items.single.title, 'Study');
+    expect(items.single.date, day);
+    expect(items.single.done, false);
+    expect(await tasks.watchDay(DateTime(2027, 1, 6)).first, isEmpty);
+  });
+
+  test('a task can be ticked and unticked', () async {
+    await tasks.add('Study', date: day);
+    final id = (await tasks.watchDay(day).first).single.id;
+
+    await tasks.setDone(id, true);
+    expect((await tasks.watchDay(day).first).single.done, true);
+
+    await tasks.setDone(id, false);
+    expect((await tasks.watchDay(day).first).single.done, false);
+  });
+
+  test('a habit gets one task per day', () async {
+    await tasks.add('Run', date: day, habitId: 'h1');
+    await tasks.add('Run', date: DateTime(2027, 1, 5, 9), habitId: 'h1');
+    await tasks.add('Run', date: DateTime(2027, 1, 6), habitId: 'h1');
+
+    expect(await tasks.watchForHabit('h1').first, hasLength(2));
+  });
+
+  test('a deleted habit task is hidden and not created again', () async {
+    await tasks.add('Run', date: day, habitId: 'h1');
+    await db.update(db.tasks).write(const TasksCompanion(deleted: Value(true)));
+
+    await tasks.add('Run', date: day, habitId: 'h1');
+
+    expect(await tasks.watchDay(day).first, isEmpty);
+    expect(await db.select(db.tasks).get(), hasLength(1));
+  });
+}
