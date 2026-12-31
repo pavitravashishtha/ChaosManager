@@ -45,7 +45,11 @@ class Tasks extends Table with SyncColumns {
 class TaskTags extends Table {
   TextColumn get taskId => text()();
   TextColumn get tagId => text()();
+  DateTimeColumn get updatedAt =>
+      dateTime().clientDefault(() => DateTime.now().toUtc())();
+  BoolColumn get deleted => boolean().withDefault(const Constant(false))();
 
+  // The pair of UUIDs identifies the row, so devices cannot create duplicates.
   @override
   Set<Column> get primaryKey => {taskId, tagId};
 }
@@ -79,8 +83,23 @@ class Budgets extends Table with SyncColumns {
 
 @DriftDatabase(tables: [Tags, Tasks, TaskTags, Habits, Expenses, Budgets])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(driftDatabase(name: 'planner'));
+  // Tests pass in an in-memory database. The app passes nothing.
+  AppDatabase([QueryExecutor? executor])
+      : super(executor ?? driftDatabase(name: 'planner'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.alterTable(TableMigration(
+              taskTags,
+              newColumns: [taskTags.updatedAt, taskTags.deleted],
+              columnTransformer: {taskTags.updatedAt: currentDateAndTime},
+            ));
+          }
+        },
+      );
 }
