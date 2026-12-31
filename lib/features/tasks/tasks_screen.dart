@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../contracts/task_contract.dart';
+import 'tags_screen.dart';
 import 'tasks_providers.dart';
+import 'text_dialog.dart';
 
 class TasksScreen extends ConsumerStatefulWidget {
   const TasksScreen({super.key});
@@ -34,7 +36,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   Future<void> _edit(TaskItem task) async {
     final title = await showDialog<String>(
       context: context,
-      builder: (_) => _EditTaskDialog(task.title),
+      builder: (_) => TextDialog(title: 'Edit task', text: task.title),
     );
     if (!mounted || title == null || title.isEmpty) return;
 
@@ -94,19 +96,33 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.all(16),
-          child: TextField(
-            controller: _title,
-            focusNode: _focus,
-            onSubmitted: (_) => _add(),
-            decoration: InputDecoration(
-              labelText: 'New task',
-              border: const OutlineInputBorder(),
-              suffixIcon: IconButton(
-                icon: const Icon(Icons.add),
-                tooltip: 'Add task',
-                onPressed: _add,
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _title,
+                  focusNode: _focus,
+                  onSubmitted: (_) => _add(),
+                  decoration: InputDecoration(
+                    labelText: 'New task',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      icon: const Icon(Icons.add),
+                      tooltip: 'Add task',
+                      onPressed: _add,
+                    ),
+                  ),
+                ),
               ),
-            ),
+              IconButton(
+                icon: const Icon(Icons.label_outline),
+                tooltip: 'Tags',
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const TagsScreen()),
+                ),
+              ),
+            ],
           ),
         ),
         Expanded(
@@ -121,47 +137,6 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
             error: (e, _) => Center(child: Text('Could not load tasks: $e')),
           ),
         ),
-      ],
-    );
-  }
-}
-
-/// Asks for a new title. Returns null if cancelled.
-class _EditTaskDialog extends StatefulWidget {
-  const _EditTaskDialog(this.title);
-
-  final String title;
-
-  @override
-  State<_EditTaskDialog> createState() => _EditTaskDialogState();
-}
-
-class _EditTaskDialogState extends State<_EditTaskDialog> {
-  late final _title = TextEditingController(text: widget.title);
-
-  @override
-  void dispose() {
-    _title.dispose();
-    super.dispose();
-  }
-
-  void _save() => Navigator.pop(context, _title.text.trim());
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Edit task'),
-      content: TextField(
-        controller: _title,
-        autofocus: true,
-        onSubmitted: (_) => _save(),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        TextButton(onPressed: _save, child: const Text('Save')),
       ],
     );
   }
