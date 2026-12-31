@@ -86,7 +86,7 @@ Core idea: plan better, stay consistent, spend wisely, without burnout.
 - **Task**: title, parentId, habitId, scheduledDate, deadline, estimateMinutes, goalPeriod, done
 - **TaskTag**: taskId, tagId
 - **Habit**: name, repeat rule, target, start and end dates
-- **Expense**: amountPaise, tagId, date, note, payment method
+- **Expense**: amountPaise, tagId, date, note, payment method, isFixedCost
 - **Budget**: month, tagId (empty means overall), limitPaise
 - **Share** (later): taskId, userId, status
 - **Team**: name
