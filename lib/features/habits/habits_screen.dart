@@ -222,9 +222,28 @@ class _HabitTile extends ConsumerWidget {
           onChanged: todayTask == null
               ? null
               : (checked) {
-                  ref
-                      .read(habitsRepositoryProvider)
-                      .setTaskDone(todayTask!.id, checked ?? false);
+                  final task = todayTask!;
+                  final previousValue = task.done;
+                  final newValue = checked ?? false;
+                  final repo = ref.read(habitsRepositoryProvider);
+                  repo.setTaskDone(task.id, newValue);
+
+                  final messenger = ScaffoldMessenger.of(context);
+                  messenger.hideCurrentSnackBar();
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        newValue
+                            ? 'Marked "${habit.name}" done'
+                            : 'Unmarked "${habit.name}"',
+                      ),
+                      action: SnackBarAction(
+                        label: 'Undo',
+                        onPressed: () =>
+                            repo.setTaskDone(task.id, previousValue),
+                      ),
+                    ),
+                  );
                 },
         ),
         title: Text(habit.name),

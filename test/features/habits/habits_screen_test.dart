@@ -95,6 +95,44 @@ void main() {
       await tester.pump(Duration.zero);
     });
 
+    testWidgets('tapping Undo in SnackBar reverts tick and streak/level',
+        (tester) async {
+      final db = _createMemoryDb();
+      final fakeTasks = FakeTasks();
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+
+      await db.into(db.habits).insert(
+            HabitsCompanion.insert(
+              name: 'Meditate',
+              startDate: today,
+            ),
+          );
+
+      await tester.pumpWidget(_buildTestApp(db: db, fakeTasks: fakeTasks));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Streak: 0  •  Level 1'), findsOneWidget);
+
+      // Tick the habit done -> SnackBar with Undo appears and streak becomes 1.
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Streak: 1  •  Level 1'), findsOneWidget);
+      expect(find.text('Undo'), findsOneWidget);
+
+      // Tap Undo -> completion and streak revert immediately.
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Streak: 0  •  Level 1'), findsOneWidget);
+      final checkbox = tester.widget<Checkbox>(find.byType(Checkbox));
+      expect(checkbox.value, isFalse);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(Duration.zero);
+    });
+
     testWidgets('adding a new habit via the dialog shows it in the list',
         (tester) async {
       final db = _createMemoryDb();
