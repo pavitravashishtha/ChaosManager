@@ -111,4 +111,15 @@ void main() {
     expect(plan.sessions, isEmpty);
     expect(plan.skippedHabits.single.habitId, 'hike');
   });
+
+  test('approved sessions are not planned over', () {
+    final plan = planDays(
+      [task('b', 60)],
+      slots,
+      date: monday,
+      booked: [TimedSession('a', 'a', monday, 15 * 60, 60)],
+    );
+
+    expect(plan.sessions.single.start, 16 * 60 + 10);
+  });
 }

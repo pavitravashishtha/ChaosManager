@@ -132,6 +132,7 @@ DayPlan planDays(
   int maxDays = 7,
   Set<int> restDays = const {},
   List<PlannedHabit> habits = const [],
+  List<TimedSession> booked = const [],
 }) {
   final first = DateTime(date.year, date.month, date.day);
   final ordered = [...tasks]..sort((a, b) {
@@ -159,6 +160,12 @@ DayPlan planDays(
     // The same limit as the deadline scheduler, to leave room to rest.
     var budget =
         gaps.fold(0, (sum, g) => sum + g.end - g.start) * fillPercent ~/ 100;
+
+    // Work that was already approved for this day keeps its time.
+    for (final b in booked.where((b) => b.day == day)) {
+      gaps = _without(gaps, b.start, b.start + b.minutes);
+      budget -= b.minutes;
+    }
 
     for (final habit in byTime) {
       if (!habit.weekdays.contains(day.weekday)) continue;

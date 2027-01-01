@@ -8,7 +8,7 @@ import 'scheduler.dart';
 import 'scheduler_screen.dart';
 import 'slot_dialog.dart';
 
-/// Preview of a timed plan. Nothing here is saved yet.
+/// A timed plan for your day. Habit times are not saved yet.
 class DayPlanScreen extends ConsumerStatefulWidget {
   const DayPlanScreen({super.key});
 
@@ -28,12 +28,35 @@ class _DayPlanScreenState extends ConsumerState<DayPlanScreen> {
   void initState() {
     super.initState();
     _loadTasks();
+    _loadSlots();
+  }
+
+  DriftSchedule get _store => DriftSchedule(ref.read(databaseProvider));
+
+  Future<void> _loadSlots() async {
+    final slots = await _store.loadSlots();
+    if (!mounted) return;
+
+    setState(() {
+      _slots
+        ..clear()
+        ..addAll(slots);
+      _plan = null;
+    });
+  }
+
+  Future<void> _removeSlot(FixedSlot slot) async {
+    await _store.removeSlot(slot);
+    await _loadSlots();
+  }
+
+  DateTime get _today {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
   }
 
   Future<void> _loadTasks() async {
-    final now = DateTime.now();
-    final input = await DriftSchedule(ref.read(databaseProvider))
-        .load(DateTime(now.year, now.month, now.day));
+    final input = await _store.load(_today);
     if (!mounted) return;
 
     setState(() {
@@ -56,29 +79,42 @@ class _DayPlanScreenState extends ConsumerState<DayPlanScreen> {
     );
     if (!mounted || input == null) return;
 
-    _change(() {
-      if (isHabit) {
-        _habits.add(PlannedHabit('habit${_nextHabit++}', input.title,
-            input.minutes, input.start,
-            weekdays: input.days));
-      } else {
-        _slots.add(FixedSlot(input.title, input.start, input.end,
-            weekdays: input.days));
-      }
-    });
+    if (!isHabit) {
+      await _store.addSlot(FixedSlot(input.title, input.start, input.end,
+          weekdays: input.days));
+      await _loadSlots();
+      return;
+    }
+
+    _change(() => _habits.add(PlannedHabit('habit${_nextHabit++}', input.title,
+        input.minutes, input.start,
+        weekdays: input.days)));
   }
 
-  void _propose() {
+  Future<void> _propose() async {
+    final input = await _store.load(_today);
+    if (!mounted) return;
+
     final now = DateTime.now();
     setState(() {
+      _tasks = input.tasks;
       _plan = planDays(
         _tasks.where((t) => _chosen.contains(t.id)).toList(),
         _slots,
         date: now,
         fromMinute: now.hour * 60 + now.minute,
         habits: _habits,
+        booked: input.booked,
       );
     });
+  }
+
+  Future<void> _approve(DayPlan plan) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _plan = null); // Stops a second tap saving it twice.
+    await _store.saveTimed(plan.sessions);
+    await _loadTasks();
+    messenger.showSnackBar(const SnackBar(content: Text('Plan saved')));
   }
 
   String _days(Set<int> days) => days.length == 7
@@ -182,7 +218,7 @@ class _DayPlanScreenState extends ConsumerState<DayPlanScreen> {
             _entry(
               s.title,
               '${clock(s.start)}–${clock(s.end)} · ${_days(s.weekdays)}',
-              () => _change(() => _slots.remove(s)),
+              () => _removeSlot(s),
             ),
           _heading(
             'Habits',
@@ -213,7 +249,25 @@ class _DayPlanScreenState extends ConsumerState<DayPlanScreen> {
             ),
           const SizedBox(height: 16),
           FilledButton(onPressed: _propose, child: const Text('Propose plan')),
-          if (plan != null) ..._result(plan),
+          if (plan != null) ...[
+            ..._result(plan),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => setState(() => _plan = null),
+                  child: const Text('Reject'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: plan.sessions.any((s) => !s.isHabit)
+                      ? () => _approve(plan)
+                      : null,
+                  child: const Text('Approve'),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

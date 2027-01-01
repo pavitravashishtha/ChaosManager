@@ -259,6 +259,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         MaterialLocalizations.of(context).formatMediumDate(task.date!),
       if (task is TaskEntry && task.deadline != null)
         'Due ${MaterialLocalizations.of(context).formatMediumDate(task.deadline!)}',
+      if (task is TaskEntry && task.startMinute != null)
+        'Starts ${TimeOfDay(hour: task.startMinute! ~/ 60, minute: task.startMinute! % 60).format(context)}',
       if (task is TaskEntry && task.estimateMinutes != null)
         '${task.estimateMinutes} min',
       if (task is TaskEntry && task.priority == 2) 'Medium priority',

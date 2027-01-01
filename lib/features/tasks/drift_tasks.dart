@@ -16,6 +16,7 @@ class TaskEntry extends TaskItem {
     this.deadline,
     this.estimateMinutes,
     this.priority = 1,
+    this.startMinute,
   });
 
   final String goalPeriod;
@@ -25,6 +26,9 @@ class TaskEntry extends TaskItem {
 
   final DateTime? deadline;
   final int? estimateMinutes;
+
+  /// Minutes after midnight, for a scheduled session.
+  final int? startMinute;
 
   /// 1 is low, 2 is medium, 3 is high.
   final int priority;
@@ -78,6 +82,7 @@ class DriftTasks implements TaskContract {
         deadline: row.deadline,
         estimateMinutes: row.estimateMinutes,
         priority: row.priority,
+        startMinute: row.startMinute,
       );
 
   @override
