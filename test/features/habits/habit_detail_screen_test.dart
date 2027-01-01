@@ -97,4 +97,48 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(Duration.zero);
   });
+
+  testWidgets('detail screen uses singular "Last 1 day" for a 1-day history',
+      (tester) async {
+    final db = AppDatabase(
+      DatabaseConnection(
+        NativeDatabase.memory(),
+        closeStreamsSynchronously: true,
+      ),
+    );
+    final fakeTasks = FakeTasks();
+    final today = DateTime(2026, 12, 31, 12, 0);
+    final habit = Habit(
+      id: 'h-one',
+      updatedAt: DateTime.utc(2026, 12, 31),
+      deleted: false,
+      name: 'Stretch',
+      weekdays: '1234567',
+      startDate: DateTime(2026, 12, 31),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWith((ref) {
+            ref.onDispose(db.close);
+            return db;
+          }),
+          taskContractProvider.overrideWithValue(fakeTasks),
+        ],
+        child: MaterialApp(home: HabitDetailScreen(habit: habit, now: today)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Last 1 day'), findsOneWidget);
+    expect(find.text('Last 1 days'), findsNothing);
+    expect(
+      HabitDetailScreen.restColor,
+      isNot(equals(HabitDetailScreen.pendingColor)),
+    );
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
+  });
 }

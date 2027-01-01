@@ -16,8 +16,8 @@ class HabitDetailScreen extends ConsumerWidget {
 
   static const completedColor = Color(0xFF43A047);
   static const missedColor = Color(0xFFE57373);
-  static const restColor = Color(0xFFBDBDBD);
-  static const pendingColor = Color(0xFFCFD8DC);
+  static const restColor = Color(0xFF616161);
+  static const pendingColor = Color(0xFFB0BEC5);
 
   static Color colorFor(HabitDayStatus status) => switch (status) {
         HabitDayStatus.completed => completedColor,
@@ -56,7 +56,10 @@ class HabitDetailScreen extends ConsumerWidget {
           const SizedBox(height: 4),
           Text('Streak: ${stats.streak}  •  Level ${stats.level}'),
           const SizedBox(height: 24),
-          Text('Last ${history.length} days', style: textTheme.titleMedium),
+          Text(
+            'Last ${history.length} ${history.length == 1 ? 'day' : 'days'}',
+            style: textTheme.titleMedium,
+          ),
           const SizedBox(height: 4),
           Text(
             'Completed: ${count(HabitDayStatus.completed)}  •  '
