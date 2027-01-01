@@ -13,12 +13,21 @@ class TaskEntry extends TaskItem {
     super.habitId,
     required this.goalPeriod,
     this.parentId,
+    this.deadline,
+    this.estimateMinutes,
+    this.priority = 1,
   });
 
   final String goalPeriod;
 
   /// Set on a subtask: the id of the task it is part of.
   final String? parentId;
+
+  final DateTime? deadline;
+  final int? estimateMinutes;
+
+  /// 1 is low, 2 is medium, 3 is high.
+  final int priority;
 }
 
 /// The real tasks, saved in the database.
@@ -66,6 +75,9 @@ class DriftTasks implements TaskContract {
         habitId: row.habitId,
         goalPeriod: row.goalPeriod,
         parentId: row.parentId,
+        deadline: row.deadline,
+        estimateMinutes: row.estimateMinutes,
+        priority: row.priority,
       );
 
   @override
@@ -121,6 +133,22 @@ class DriftTasks implements TaskContract {
         taskId,
         TasksCompanion(
           scheduledDate: Value(date == null ? null : _dayOnly(date)),
+        ),
+      );
+
+  /// Saves what the scheduler needs. null clears a deadline or estimate.
+  Future<void> setDetails(
+    String taskId, {
+    required DateTime? deadline,
+    required int? estimateMinutes,
+    required int priority,
+  }) =>
+      _change(
+        taskId,
+        TasksCompanion(
+          deadline: Value(deadline == null ? null : _dayOnly(deadline)),
+          estimateMinutes: Value(estimateMinutes),
+          priority: Value(priority),
         ),
       );
 

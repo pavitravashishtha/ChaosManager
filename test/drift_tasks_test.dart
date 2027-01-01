@@ -91,6 +91,28 @@ void main() {
     expect((await tasks.watchAll().first).single.title, 'Other');
   });
 
+  test('task details can be saved and cleared', () async {
+    await tasks.add('Essay');
+    Future<TaskEntry> read() async =>
+        (await tasks.watchAll().first).single as TaskEntry;
+    final id = (await read()).id;
+
+    await tasks.setDetails(id,
+        deadline: DateTime(2027, 1, 9, 17),
+        estimateMinutes: 90,
+        priority: 3);
+    var task = await read();
+    expect(task.deadline, DateTime(2027, 1, 9));
+    expect(task.estimateMinutes, 90);
+    expect(task.priority, 3);
+
+    await tasks.setDetails(id,
+        deadline: null, estimateMinutes: null, priority: 1);
+    task = await read();
+    expect(task.deadline, null);
+    expect(task.estimateMinutes, null);
+  });
+
   test('a task can be renamed', () async {
     await tasks.add('Stdy');
     final id = (await tasks.watchAll().first).single.id;
