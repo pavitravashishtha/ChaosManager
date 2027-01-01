@@ -7,6 +7,7 @@ import '../../contracts/task_contract.dart';
 import '../../data/database.dart';
 import 'habit_detail_screen.dart';
 import 'habits_repository.dart';
+import 'streak_logic.dart';
 
 class HabitsScreen extends ConsumerStatefulWidget {
   const HabitsScreen({super.key});
@@ -228,14 +229,40 @@ class _HabitTile extends ConsumerWidget {
                   final repo = ref.read(habitsRepositoryProvider);
                   repo.setTaskDone(task.id, newValue);
 
+                  String? celebration;
+                  if (newValue && !previousValue) {
+                    final projectedTasks = [
+                      for (final t in tasks)
+                        if (t.id == task.id)
+                          TaskItem(
+                            id: t.id,
+                            title: t.title,
+                            done: true,
+                            date: t.date,
+                            habitId: t.habitId,
+                          )
+                        else
+                          t,
+                    ];
+                    final nextStats =
+                        habitStatsFor(habit, projectedTasks, now: now);
+                    celebration = celebrationMessage(
+                      previousStreak: stats.streak,
+                      newStreak: nextStats.streak,
+                      previousCompletions: stats.totalDone,
+                      newCompletions: nextStats.totalDone,
+                    );
+                  }
+
                   final messenger = ScaffoldMessenger.of(context);
                   messenger.hideCurrentSnackBar();
                   messenger.showSnackBar(
                     SnackBar(
                       content: Text(
-                        newValue
-                            ? 'Marked "${habit.name}" done'
-                            : 'Unmarked "${habit.name}"',
+                        celebration ??
+                            (newValue
+                                ? 'Marked "${habit.name}" done'
+                                : 'Unmarked "${habit.name}"'),
                       ),
                       action: SnackBarAction(
                         label: 'Undo',

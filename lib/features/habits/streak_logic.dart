@@ -90,6 +90,51 @@ int calculateCurrentStreak(
   return streak;
 }
 
+/// Streak and lifetime-completion milestone thresholds.
+const List<int> streakMilestones = [7, 21, 50, 100];
+
+/// Returns the highest milestone in [streakMilestones] crossed when moving
+/// from [previousStreak] to [newStreak], or `null` if none was crossed.
+int? crossedStreakMilestone(int previousStreak, int newStreak) {
+  for (var i = streakMilestones.length - 1; i >= 0; i--) {
+    final milestone = streakMilestones[i];
+    if (previousStreak < milestone && newStreak >= milestone) {
+      return milestone;
+    }
+  }
+  return null;
+}
+
+/// Returns `true` only when [newStreak] just crossed one of the milestone
+/// thresholds (`7`, `21`, `50`, or `100`) from below.
+bool shouldCelebrate(int previousStreak, int newStreak) =>
+    crossedStreakMilestone(previousStreak, newStreak) != null;
+
+/// Builds a short milestone celebration message when a tick crosses a streak
+/// threshold, a level threshold, or both; returns `null` otherwise.
+String? celebrationMessage({
+  required int previousStreak,
+  required int newStreak,
+  required int previousCompletions,
+  required int newCompletions,
+}) {
+  final streakMilestone = crossedStreakMilestone(previousStreak, newStreak);
+  final prevLevel = calculateLevel(previousCompletions);
+  final nextLevel = calculateLevel(newCompletions);
+  final leveledUp = nextLevel > prevLevel;
+
+  if (streakMilestone != null && leveledUp) {
+    return '$streakMilestone-day streak! 🔥 Level up — Level $nextLevel!';
+  }
+  if (streakMilestone != null) {
+    return '$streakMilestone-day streak! 🔥';
+  }
+  if (leveledUp) {
+    return 'Level up — Level $nextLevel!';
+  }
+  return null;
+}
+
 /// Returns a habit's level (1 to 5) based on its lifetime [totalCompletions].
 ///
 /// Thresholds:

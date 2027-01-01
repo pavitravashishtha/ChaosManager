@@ -133,6 +133,47 @@ void main() {
       await tester.pump(Duration.zero);
     });
 
+    testWidgets('shows milestone celebration when crossing 7-day streak',
+        (tester) async {
+      final db = _createMemoryDb();
+      final fakeTasks = FakeTasks();
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final start = DateTime(today.year, today.month, today.day - 6);
+
+      await db.into(db.habits).insert(
+            HabitsCompanion.insert(
+              id: const Value('h-streak'),
+              name: 'Daily code',
+              startDate: start,
+            ),
+          );
+
+      // Seed 6 prior consecutive completed days (today-6 .. today-1).
+      for (var i = 0; i < 6; i++) {
+        final day = DateTime(start.year, start.month, start.day + i);
+        await fakeTasks.add('Daily code', date: day, habitId: 'h-streak');
+        await fakeTasks.setDone('$i', true);
+      }
+
+      await tester.pumpWidget(_buildTestApp(db: db, fakeTasks: fakeTasks));
+      await tester.pumpAndSettle();
+
+      // Tick day 7 -> crosses 7-day streak AND Level 2.
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Streak: 7  •  Level 2'), findsOneWidget);
+      expect(
+        find.text('7-day streak! 🔥 Level up — Level 2!'),
+        findsOneWidget,
+      );
+      expect(find.text('Undo'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(Duration.zero);
+    });
+
     testWidgets('adding a new habit via the dialog shows it in the list',
         (tester) async {
       final db = _createMemoryDb();
