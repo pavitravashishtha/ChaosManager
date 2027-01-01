@@ -63,4 +63,52 @@ void main() {
     expect(plan.sessions.single.minutes, 39);
     expect(plan.warnings.single.unplannedMinutes, 81);
   });
+
+  test('a habit gets its time and tasks fit around it', () {
+    final plan = planDays(
+      [task('a', 180)],
+      slots,
+      date: monday,
+      habits: const [PlannedHabit('gym', 'Gym', 60, 17 * 60)],
+    );
+
+    expect(
+      plan.sessions.map((s) => (s.taskId, s.start, s.minutes)),
+      [
+        ('a', 15 * 60, 60),
+        ('a', 16 * 60 + 10, 40),
+        ('gym', 17 * 60, 60),
+        ('a', 18 * 60 + 10, 60),
+        ('a', 19 * 60 + 20, 20),
+      ],
+    );
+  });
+
+  test('a blocked habit moves to the nearest free time', () {
+    final plan = planDays([], slots,
+        date: monday,
+        habits: const [PlannedHabit('read', 'Read', 30, 7 * 60)]);
+
+    expect(plan.sessions.single.start, 15 * 60);
+    expect(plan.sessions.single.moved, true);
+    expect(plan.sessions.single.isHabit, true);
+  });
+
+  test('a habit is placed only on its own days', () {
+    final plan = planDays([], slots, date: monday, habits: const [
+      PlannedHabit('swim', 'Swim', 30, 17 * 60, weekdays: {DateTime.tuesday}),
+    ]);
+
+    expect(plan.sessions, isEmpty);
+    expect(plan.skippedHabits, isEmpty);
+  });
+
+  test('a habit with no room is reported', () {
+    final plan = planDays([], slots,
+        date: monday,
+        habits: const [PlannedHabit('hike', 'Hike', 600, 15 * 60)]);
+
+    expect(plan.sessions, isEmpty);
+    expect(plan.skippedHabits.single.habitId, 'hike');
+  });
 }
