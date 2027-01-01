@@ -28,6 +28,17 @@ void main() {
     expect(plan.warnings, isEmpty);
   });
 
+  test('days that are already busy are used last', () {
+    final plan = makePlan(
+      [task('essay', 60, deadline: tuesday)],
+      today: monday,
+      freeMinutesPerDay: 200,
+      busy: {monday: 60},
+    );
+
+    expect(plan.sessions.single.day, tuesday);
+  });
+
   test('warns when the work does not fit', () {
     final plan = makePlan(
       [task('essay', 120, deadline: monday)],
