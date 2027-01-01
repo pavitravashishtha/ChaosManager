@@ -109,6 +109,15 @@ void main() {
       await tester.tap(find.byTooltip('Add habit'));
       await tester.pumpAndSettle();
 
+      // Weekday chips are enabled when creating a new habit, with no lock caption.
+      final addChips = tester.widgetList<FilterChip>(find.byType(FilterChip));
+      expect(addChips.length, 7);
+      expect(addChips.every((c) => c.onSelected != null), isTrue);
+      expect(
+        find.text("Schedule can't be changed after a habit is created"),
+        findsNothing,
+      );
+
       await tester.enterText(find.byType(TextField), 'Morning walk');
       await tester.tap(find.text('Add'));
       await tester.pumpAndSettle();
@@ -149,6 +158,141 @@ void main() {
       await tester.pumpAndSettle();
       final checkbox = tester.widget<Checkbox>(find.byType(Checkbox));
       expect(checkbox.value, isFalse);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(Duration.zero);
+    });
+
+    testWidgets(
+        'editing a habit updates name in place and locks weekdays/history',
+        (tester) async {
+      final db = _createMemoryDb();
+      final fakeTasks = FakeTasks();
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final start = DateTime(today.year, today.month, today.day - 6);
+
+      await db.into(db.habits).insert(
+            HabitsCompanion.insert(
+              id: const Value('h-edit'),
+              name: 'Old name',
+              weekdays: const Value('12345'),
+              startDate: start,
+            ),
+          );
+      // Record a past completion on a guaranteed weekday so both weekend days
+      // in this 7-day window remain rest days.
+      final completedWeekday = [
+        for (var i = 0; i < 7; i++) DateTime(start.year, start.month, start.day + i),
+      ].firstWhere((d) => d.weekday <= 5);
+      await fakeTasks.add('Old name', date: completedWeekday, habitId: 'h-edit');
+      await fakeTasks.setDone('0', true);
+
+      await tester.pumpWidget(_buildTestApp(db: db, fakeTasks: fakeTasks));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Old name'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Edit habit'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit habit'), findsOneWidget);
+      expect(
+        find.text("Schedule can't be changed after a habit is created"),
+        findsOneWidget,
+      );
+
+      // All 7 weekday chips are visible (Mon–Fri selected, Sat–Sun unselected)
+      // and disabled in edit mode.
+      final editChips =
+          tester.widgetList<FilterChip>(find.byType(FilterChip)).toList();
+      expect(editChips.length, 7);
+      expect(editChips.every((c) => c.onSelected == null), isTrue);
+      expect(
+        editChips.map((c) => c.selected).toList(),
+        [true, true, true, true, true, false, false],
+      );
+
+      await tester.enterText(find.byType(TextField), 'New name');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('New name'), findsOneWidget);
+      expect(find.text('Old name'), findsNothing);
+      // Only a single habit card exists (updated in place, not duplicated).
+      expect(find.byType(Card), findsOneWidget);
+
+      // Opening history confirms weekdays ('12345' -> 2 weekend rest days in a
+      // 7-day window) and past completion are untouched.
+      await tester.tap(find.text('New name'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HabitDetailScreen), findsOneWidget);
+      final detail = tester.widget<HabitDetailScreen>(
+        find.byType(HabitDetailScreen),
+      );
+      expect(detail.habit.weekdays, '12345');
+      expect(find.textContaining('Completed: 1'), findsOneWidget);
+      expect(find.textContaining('Rest: 2'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(Duration.zero);
+    });
+
+    testWidgets(
+        'archiving removes habit from default list and preserves it in archived view',
+        (tester) async {
+      final db = _createMemoryDb();
+      final fakeTasks = FakeTasks();
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+
+      await db.into(db.habits).insert(
+            HabitsCompanion.insert(
+              id: const Value('h-archive'),
+              name: 'Evening journal',
+              startDate: today,
+            ),
+          );
+
+      await tester.pumpWidget(_buildTestApp(db: db, fakeTasks: fakeTasks));
+      await tester.pumpAndSettle();
+
+      // Mark today done so the habit has recorded history before archiving.
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      expect(find.text('Streak: 1  •  Level 1'), findsOneWidget);
+
+      // Tap Archive and confirm in the dialog.
+      await tester.tap(find.byTooltip('Archive habit'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          "Archive this habit? It'll stop showing up, but its history is kept.",
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Archive'));
+      await tester.pumpAndSettle();
+
+      // Removed from default active list.
+      expect(find.text('Evening journal'), findsNothing);
+      expect(find.text('No habits yet. Tap + to add one.'), findsOneWidget);
+
+      // Switch to Archived view: appears read-only (no Checkbox) with stats intact.
+      await tester.tap(find.text('Archived'));
+      await tester.pumpAndSettle();
+      expect(find.text('Evening journal'), findsOneWidget);
+      expect(find.byType(Checkbox), findsNothing);
+      expect(
+        find.text('Streak: 1  •  Level 1  •  Total: 1'),
+        findsOneWidget,
+      );
+
+      // History detail screen still opens with completion intact.
+      await tester.tap(find.text('Evening journal'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HabitDetailScreen), findsOneWidget);
+      expect(find.text('Completed: 1  •  Missed: 0  •  Rest: 0'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(Duration.zero);

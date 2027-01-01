@@ -34,12 +34,35 @@ List<Habit> habitsNeedingEnsure(
 bool hasCalendarDayChanged(DateTime previous, DateTime now) =>
     _dateOnly(previous) != _dateOnly(now);
 
-/// Watches all non-deleted habits from the local Drift database.
+/// Watches all active (non-deleted, non-archived) habits from Drift.
+///
+/// A habit with `endDate` on or before today is treated as archived and
+/// excluded from the default list.
 final habitsStreamProvider = StreamProvider<List<Habit>>((ref) {
   final db = ref.watch(databaseProvider);
+  final today = _dateOnly(DateTime.now());
   return (db.select(db.habits)
-        ..where((h) => h.deleted.equals(false))
+        ..where(
+          (h) =>
+              h.deleted.equals(false) &
+              (h.endDate.isNull() | h.endDate.isBiggerThanValue(today)),
+        )
         ..orderBy([(h) => OrderingTerm.asc(h.startDate)]))
+      .watch();
+});
+
+/// Watches archived (non-deleted, `endDate <= today`) habits from Drift.
+final archivedHabitsStreamProvider = StreamProvider<List<Habit>>((ref) {
+  final db = ref.watch(databaseProvider);
+  final today = _dateOnly(DateTime.now());
+  return (db.select(db.habits)
+        ..where(
+          (h) =>
+              h.deleted.equals(false) &
+              h.endDate.isNotNull() &
+              h.endDate.isSmallerOrEqualValue(today),
+        )
+        ..orderBy([(h) => OrderingTerm.desc(h.endDate)]))
       .watch();
 });
 
@@ -127,6 +150,36 @@ class HabitsRepository {
             startDate: _dateOnly(startDate ?? DateTime.now()),
           ),
         );
+  }
+
+  /// Updates an existing habit's [name] in place.
+  ///
+  /// Weekdays are intentionally immutable after creation so editing a habit
+  /// never retroactively alters past rest-day history.
+  Future<void> updateHabit(
+    String habitId, {
+    required String name,
+  }) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+
+    await (db.update(db.habits)..where((h) => h.id.equals(habitId))).write(
+      HabitsCompanion(
+        name: Value(trimmed),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+  }
+
+  /// Archives a habit by setting `endDate` to today (history is preserved).
+  Future<void> archiveHabit(String habitId, {DateTime? now}) async {
+    final today = _dateOnly(now ?? DateTime.now());
+    await (db.update(db.habits)..where((h) => h.id.equals(habitId))).write(
+      HabitsCompanion(
+        endDate: Value(today),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
   }
 
   /// Marks a habit's task instance done/undone through [TaskContract].
