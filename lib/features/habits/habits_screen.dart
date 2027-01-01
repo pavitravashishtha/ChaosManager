@@ -347,6 +347,7 @@ class _HabitFormDialogState extends State<_HabitFormDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: Text(_isEditing ? 'Edit habit' : 'Add habit'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
