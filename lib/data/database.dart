@@ -59,6 +59,7 @@ class Habits extends Table with SyncColumns {
   // Days it repeats, 1 = Monday. "1234567" means every day.
   TextColumn get weekdays => text().withDefault(const Constant('1234567'))();
   IntColumn get targetMinutes => integer().nullable()();
+  IntColumn get startMinute => integer().nullable()();
   DateTimeColumn get startDate => dateTime()();
   DateTimeColumn get endDate => dateTime().nullable()();
 }
@@ -100,7 +101,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'planner'));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -151,6 +152,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.addColumn(tasks, tasks.startMinute);
         await m.createTable(fixedSlots);
+      }
+
+      if (from < 5) {
+        await m.addColumn(habits, habits.startMinute);
       }
     },
   );

@@ -521,6 +521,17 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _startMinuteMeta = const VerificationMeta(
+    'startMinute',
+  );
+  @override
+  late final GeneratedColumn<int> startMinute = GeneratedColumn<int>(
+    'start_minute',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _goalPeriodMeta = const VerificationMeta(
     'goalPeriod',
   );
@@ -562,6 +573,7 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
     deadline,
     estimateMinutes,
     actualMinutes,
+    startMinute,
     goalPeriod,
     done,
   ];
@@ -672,6 +684,15 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
         ),
       );
     }
+    if (data.containsKey('start_minute')) {
+      context.handle(
+        _startMinuteMeta,
+        startMinute.isAcceptableOrUnknown(
+          data['start_minute']!,
+          _startMinuteMeta,
+        ),
+      );
+    }
     if (data.containsKey('goal_period')) {
       context.handle(
         _goalPeriodMeta,
@@ -753,6 +774,10 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
         DriftSqlType.int,
         data['${effectivePrefix}actual_minutes'],
       ),
+      startMinute: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}start_minute'],
+      ),
       goalPeriod: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}goal_period'],
@@ -785,6 +810,7 @@ class Task extends DataClass implements Insertable<Task> {
   final DateTime? deadline;
   final int? estimateMinutes;
   final int? actualMinutes;
+  final int? startMinute;
   final String goalPeriod;
   final bool done;
   const Task({
@@ -802,6 +828,7 @@ class Task extends DataClass implements Insertable<Task> {
     this.deadline,
     this.estimateMinutes,
     this.actualMinutes,
+    this.startMinute,
     required this.goalPeriod,
     required this.done,
   });
@@ -839,6 +866,9 @@ class Task extends DataClass implements Insertable<Task> {
     }
     if (!nullToAbsent || actualMinutes != null) {
       map['actual_minutes'] = Variable<int>(actualMinutes);
+    }
+    if (!nullToAbsent || startMinute != null) {
+      map['start_minute'] = Variable<int>(startMinute);
     }
     map['goal_period'] = Variable<String>(goalPeriod);
     map['done'] = Variable<bool>(done);
@@ -879,6 +909,9 @@ class Task extends DataClass implements Insertable<Task> {
       actualMinutes: actualMinutes == null && nullToAbsent
           ? const Value.absent()
           : Value(actualMinutes),
+      startMinute: startMinute == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startMinute),
       goalPeriod: Value(goalPeriod),
       done: Value(done),
     );
@@ -904,6 +937,7 @@ class Task extends DataClass implements Insertable<Task> {
       deadline: serializer.fromJson<DateTime?>(json['deadline']),
       estimateMinutes: serializer.fromJson<int?>(json['estimateMinutes']),
       actualMinutes: serializer.fromJson<int?>(json['actualMinutes']),
+      startMinute: serializer.fromJson<int?>(json['startMinute']),
       goalPeriod: serializer.fromJson<String>(json['goalPeriod']),
       done: serializer.fromJson<bool>(json['done']),
     );
@@ -926,6 +960,7 @@ class Task extends DataClass implements Insertable<Task> {
       'deadline': serializer.toJson<DateTime?>(deadline),
       'estimateMinutes': serializer.toJson<int?>(estimateMinutes),
       'actualMinutes': serializer.toJson<int?>(actualMinutes),
+      'startMinute': serializer.toJson<int?>(startMinute),
       'goalPeriod': serializer.toJson<String>(goalPeriod),
       'done': serializer.toJson<bool>(done),
     };
@@ -946,6 +981,7 @@ class Task extends DataClass implements Insertable<Task> {
     Value<DateTime?> deadline = const Value.absent(),
     Value<int?> estimateMinutes = const Value.absent(),
     Value<int?> actualMinutes = const Value.absent(),
+    Value<int?> startMinute = const Value.absent(),
     String? goalPeriod,
     bool? done,
   }) => Task(
@@ -969,6 +1005,7 @@ class Task extends DataClass implements Insertable<Task> {
     actualMinutes: actualMinutes.present
         ? actualMinutes.value
         : this.actualMinutes,
+    startMinute: startMinute.present ? startMinute.value : this.startMinute,
     goalPeriod: goalPeriod ?? this.goalPeriod,
     done: done ?? this.done,
   );
@@ -996,6 +1033,9 @@ class Task extends DataClass implements Insertable<Task> {
       actualMinutes: data.actualMinutes.present
           ? data.actualMinutes.value
           : this.actualMinutes,
+      startMinute: data.startMinute.present
+          ? data.startMinute.value
+          : this.startMinute,
       goalPeriod: data.goalPeriod.present
           ? data.goalPeriod.value
           : this.goalPeriod,
@@ -1020,6 +1060,7 @@ class Task extends DataClass implements Insertable<Task> {
           ..write('deadline: $deadline, ')
           ..write('estimateMinutes: $estimateMinutes, ')
           ..write('actualMinutes: $actualMinutes, ')
+          ..write('startMinute: $startMinute, ')
           ..write('goalPeriod: $goalPeriod, ')
           ..write('done: $done')
           ..write(')'))
@@ -1042,6 +1083,7 @@ class Task extends DataClass implements Insertable<Task> {
     deadline,
     estimateMinutes,
     actualMinutes,
+    startMinute,
     goalPeriod,
     done,
   );
@@ -1063,6 +1105,7 @@ class Task extends DataClass implements Insertable<Task> {
           other.deadline == this.deadline &&
           other.estimateMinutes == this.estimateMinutes &&
           other.actualMinutes == this.actualMinutes &&
+          other.startMinute == this.startMinute &&
           other.goalPeriod == this.goalPeriod &&
           other.done == this.done);
 }
@@ -1082,6 +1125,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
   final Value<DateTime?> deadline;
   final Value<int?> estimateMinutes;
   final Value<int?> actualMinutes;
+  final Value<int?> startMinute;
   final Value<String> goalPeriod;
   final Value<bool> done;
   final Value<int> rowid;
@@ -1100,6 +1144,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.deadline = const Value.absent(),
     this.estimateMinutes = const Value.absent(),
     this.actualMinutes = const Value.absent(),
+    this.startMinute = const Value.absent(),
     this.goalPeriod = const Value.absent(),
     this.done = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1119,6 +1164,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.deadline = const Value.absent(),
     this.estimateMinutes = const Value.absent(),
     this.actualMinutes = const Value.absent(),
+    this.startMinute = const Value.absent(),
     this.goalPeriod = const Value.absent(),
     this.done = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -1138,6 +1184,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Expression<DateTime>? deadline,
     Expression<int>? estimateMinutes,
     Expression<int>? actualMinutes,
+    Expression<int>? startMinute,
     Expression<String>? goalPeriod,
     Expression<bool>? done,
     Expression<int>? rowid,
@@ -1157,6 +1204,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
       if (deadline != null) 'deadline': deadline,
       if (estimateMinutes != null) 'estimate_minutes': estimateMinutes,
       if (actualMinutes != null) 'actual_minutes': actualMinutes,
+      if (startMinute != null) 'start_minute': startMinute,
       if (goalPeriod != null) 'goal_period': goalPeriod,
       if (done != null) 'done': done,
       if (rowid != null) 'rowid': rowid,
@@ -1178,6 +1226,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Value<DateTime?>? deadline,
     Value<int?>? estimateMinutes,
     Value<int?>? actualMinutes,
+    Value<int?>? startMinute,
     Value<String>? goalPeriod,
     Value<bool>? done,
     Value<int>? rowid,
@@ -1197,6 +1246,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
       deadline: deadline ?? this.deadline,
       estimateMinutes: estimateMinutes ?? this.estimateMinutes,
       actualMinutes: actualMinutes ?? this.actualMinutes,
+      startMinute: startMinute ?? this.startMinute,
       goalPeriod: goalPeriod ?? this.goalPeriod,
       done: done ?? this.done,
       rowid: rowid ?? this.rowid,
@@ -1248,6 +1298,9 @@ class TasksCompanion extends UpdateCompanion<Task> {
     if (actualMinutes.present) {
       map['actual_minutes'] = Variable<int>(actualMinutes.value);
     }
+    if (startMinute.present) {
+      map['start_minute'] = Variable<int>(startMinute.value);
+    }
     if (goalPeriod.present) {
       map['goal_period'] = Variable<String>(goalPeriod.value);
     }
@@ -1277,6 +1330,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
           ..write('deadline: $deadline, ')
           ..write('estimateMinutes: $estimateMinutes, ')
           ..write('actualMinutes: $actualMinutes, ')
+          ..write('startMinute: $startMinute, ')
           ..write('goalPeriod: $goalPeriod, ')
           ..write('done: $done, ')
           ..write('rowid: $rowid')
@@ -1720,6 +1774,17 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _startMinuteMeta = const VerificationMeta(
+    'startMinute',
+  );
+  @override
+  late final GeneratedColumn<int> startMinute = GeneratedColumn<int>(
+    'start_minute',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _startDateMeta = const VerificationMeta(
     'startDate',
   );
@@ -1751,6 +1816,7 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
     teamId,
     weekdays,
     targetMinutes,
+    startMinute,
     startDate,
     endDate,
   ];
@@ -1810,6 +1876,15 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
         ),
       );
     }
+    if (data.containsKey('start_minute')) {
+      context.handle(
+        _startMinuteMeta,
+        startMinute.isAcceptableOrUnknown(
+          data['start_minute']!,
+          _startMinuteMeta,
+        ),
+      );
+    }
     if (data.containsKey('start_date')) {
       context.handle(
         _startDateMeta,
@@ -1861,6 +1936,10 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
         DriftSqlType.int,
         data['${effectivePrefix}target_minutes'],
       ),
+      startMinute: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}start_minute'],
+      ),
       startDate: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}start_date'],
@@ -1886,6 +1965,7 @@ class Habit extends DataClass implements Insertable<Habit> {
   final String? teamId;
   final String weekdays;
   final int? targetMinutes;
+  final int? startMinute;
   final DateTime startDate;
   final DateTime? endDate;
   const Habit({
@@ -1896,6 +1976,7 @@ class Habit extends DataClass implements Insertable<Habit> {
     this.teamId,
     required this.weekdays,
     this.targetMinutes,
+    this.startMinute,
     required this.startDate,
     this.endDate,
   });
@@ -1912,6 +1993,9 @@ class Habit extends DataClass implements Insertable<Habit> {
     map['weekdays'] = Variable<String>(weekdays);
     if (!nullToAbsent || targetMinutes != null) {
       map['target_minutes'] = Variable<int>(targetMinutes);
+    }
+    if (!nullToAbsent || startMinute != null) {
+      map['start_minute'] = Variable<int>(startMinute);
     }
     map['start_date'] = Variable<DateTime>(startDate);
     if (!nullToAbsent || endDate != null) {
@@ -1933,6 +2017,9 @@ class Habit extends DataClass implements Insertable<Habit> {
       targetMinutes: targetMinutes == null && nullToAbsent
           ? const Value.absent()
           : Value(targetMinutes),
+      startMinute: startMinute == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startMinute),
       startDate: Value(startDate),
       endDate: endDate == null && nullToAbsent
           ? const Value.absent()
@@ -1953,6 +2040,7 @@ class Habit extends DataClass implements Insertable<Habit> {
       teamId: serializer.fromJson<String?>(json['teamId']),
       weekdays: serializer.fromJson<String>(json['weekdays']),
       targetMinutes: serializer.fromJson<int?>(json['targetMinutes']),
+      startMinute: serializer.fromJson<int?>(json['startMinute']),
       startDate: serializer.fromJson<DateTime>(json['startDate']),
       endDate: serializer.fromJson<DateTime?>(json['endDate']),
     );
@@ -1968,6 +2056,7 @@ class Habit extends DataClass implements Insertable<Habit> {
       'teamId': serializer.toJson<String?>(teamId),
       'weekdays': serializer.toJson<String>(weekdays),
       'targetMinutes': serializer.toJson<int?>(targetMinutes),
+      'startMinute': serializer.toJson<int?>(startMinute),
       'startDate': serializer.toJson<DateTime>(startDate),
       'endDate': serializer.toJson<DateTime?>(endDate),
     };
@@ -1981,6 +2070,7 @@ class Habit extends DataClass implements Insertable<Habit> {
     Value<String?> teamId = const Value.absent(),
     String? weekdays,
     Value<int?> targetMinutes = const Value.absent(),
+    Value<int?> startMinute = const Value.absent(),
     DateTime? startDate,
     Value<DateTime?> endDate = const Value.absent(),
   }) => Habit(
@@ -1993,6 +2083,7 @@ class Habit extends DataClass implements Insertable<Habit> {
     targetMinutes: targetMinutes.present
         ? targetMinutes.value
         : this.targetMinutes,
+    startMinute: startMinute.present ? startMinute.value : this.startMinute,
     startDate: startDate ?? this.startDate,
     endDate: endDate.present ? endDate.value : this.endDate,
   );
@@ -2007,6 +2098,9 @@ class Habit extends DataClass implements Insertable<Habit> {
       targetMinutes: data.targetMinutes.present
           ? data.targetMinutes.value
           : this.targetMinutes,
+      startMinute: data.startMinute.present
+          ? data.startMinute.value
+          : this.startMinute,
       startDate: data.startDate.present ? data.startDate.value : this.startDate,
       endDate: data.endDate.present ? data.endDate.value : this.endDate,
     );
@@ -2022,6 +2116,7 @@ class Habit extends DataClass implements Insertable<Habit> {
           ..write('teamId: $teamId, ')
           ..write('weekdays: $weekdays, ')
           ..write('targetMinutes: $targetMinutes, ')
+          ..write('startMinute: $startMinute, ')
           ..write('startDate: $startDate, ')
           ..write('endDate: $endDate')
           ..write(')'))
@@ -2037,6 +2132,7 @@ class Habit extends DataClass implements Insertable<Habit> {
     teamId,
     weekdays,
     targetMinutes,
+    startMinute,
     startDate,
     endDate,
   );
@@ -2051,6 +2147,7 @@ class Habit extends DataClass implements Insertable<Habit> {
           other.teamId == this.teamId &&
           other.weekdays == this.weekdays &&
           other.targetMinutes == this.targetMinutes &&
+          other.startMinute == this.startMinute &&
           other.startDate == this.startDate &&
           other.endDate == this.endDate);
 }
@@ -2063,6 +2160,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
   final Value<String?> teamId;
   final Value<String> weekdays;
   final Value<int?> targetMinutes;
+  final Value<int?> startMinute;
   final Value<DateTime> startDate;
   final Value<DateTime?> endDate;
   final Value<int> rowid;
@@ -2074,6 +2172,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     this.teamId = const Value.absent(),
     this.weekdays = const Value.absent(),
     this.targetMinutes = const Value.absent(),
+    this.startMinute = const Value.absent(),
     this.startDate = const Value.absent(),
     this.endDate = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -2086,6 +2185,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     this.teamId = const Value.absent(),
     this.weekdays = const Value.absent(),
     this.targetMinutes = const Value.absent(),
+    this.startMinute = const Value.absent(),
     required DateTime startDate,
     this.endDate = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -2099,6 +2199,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     Expression<String>? teamId,
     Expression<String>? weekdays,
     Expression<int>? targetMinutes,
+    Expression<int>? startMinute,
     Expression<DateTime>? startDate,
     Expression<DateTime>? endDate,
     Expression<int>? rowid,
@@ -2111,6 +2212,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
       if (teamId != null) 'team_id': teamId,
       if (weekdays != null) 'weekdays': weekdays,
       if (targetMinutes != null) 'target_minutes': targetMinutes,
+      if (startMinute != null) 'start_minute': startMinute,
       if (startDate != null) 'start_date': startDate,
       if (endDate != null) 'end_date': endDate,
       if (rowid != null) 'rowid': rowid,
@@ -2125,6 +2227,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     Value<String?>? teamId,
     Value<String>? weekdays,
     Value<int?>? targetMinutes,
+    Value<int?>? startMinute,
     Value<DateTime>? startDate,
     Value<DateTime?>? endDate,
     Value<int>? rowid,
@@ -2137,6 +2240,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
       teamId: teamId ?? this.teamId,
       weekdays: weekdays ?? this.weekdays,
       targetMinutes: targetMinutes ?? this.targetMinutes,
+      startMinute: startMinute ?? this.startMinute,
       startDate: startDate ?? this.startDate,
       endDate: endDate ?? this.endDate,
       rowid: rowid ?? this.rowid,
@@ -2167,6 +2271,9 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     if (targetMinutes.present) {
       map['target_minutes'] = Variable<int>(targetMinutes.value);
     }
+    if (startMinute.present) {
+      map['start_minute'] = Variable<int>(startMinute.value);
+    }
     if (startDate.present) {
       map['start_date'] = Variable<DateTime>(startDate.value);
     }
@@ -2189,6 +2296,7 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
           ..write('teamId: $teamId, ')
           ..write('weekdays: $weekdays, ')
           ..write('targetMinutes: $targetMinutes, ')
+          ..write('startMinute: $startMinute, ')
           ..write('startDate: $startDate, ')
           ..write('endDate: $endDate, ')
           ..write('rowid: $rowid')
@@ -3219,6 +3327,470 @@ class BudgetsCompanion extends UpdateCompanion<BudgetRow> {
   }
 }
 
+class $FixedSlotsTable extends FixedSlots
+    with TableInfo<$FixedSlotsTable, FixedSlotRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $FixedSlotsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: () => const Uuid().v4(),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    clientDefault: () => DateTime.now().toUtc(),
+  );
+  static const VerificationMeta _deletedMeta = const VerificationMeta(
+    'deleted',
+  );
+  @override
+  late final GeneratedColumn<bool> deleted = GeneratedColumn<bool>(
+    'deleted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("deleted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _weekdayMeta = const VerificationMeta(
+    'weekday',
+  );
+  @override
+  late final GeneratedColumn<int> weekday = GeneratedColumn<int>(
+    'weekday',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _startMinuteMeta = const VerificationMeta(
+    'startMinute',
+  );
+  @override
+  late final GeneratedColumn<int> startMinute = GeneratedColumn<int>(
+    'start_minute',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endMinuteMeta = const VerificationMeta(
+    'endMinute',
+  );
+  @override
+  late final GeneratedColumn<int> endMinute = GeneratedColumn<int>(
+    'end_minute',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    updatedAt,
+    deleted,
+    title,
+    weekday,
+    startMinute,
+    endMinute,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'fixed_slots';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<FixedSlotRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted')) {
+      context.handle(
+        _deletedMeta,
+        deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta),
+      );
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('weekday')) {
+      context.handle(
+        _weekdayMeta,
+        weekday.isAcceptableOrUnknown(data['weekday']!, _weekdayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_weekdayMeta);
+    }
+    if (data.containsKey('start_minute')) {
+      context.handle(
+        _startMinuteMeta,
+        startMinute.isAcceptableOrUnknown(
+          data['start_minute']!,
+          _startMinuteMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_startMinuteMeta);
+    }
+    if (data.containsKey('end_minute')) {
+      context.handle(
+        _endMinuteMeta,
+        endMinute.isAcceptableOrUnknown(data['end_minute']!, _endMinuteMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_endMinuteMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  FixedSlotRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return FixedSlotRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}deleted'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      weekday: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}weekday'],
+      )!,
+      startMinute: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}start_minute'],
+      )!,
+      endMinute: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}end_minute'],
+      )!,
+    );
+  }
+
+  @override
+  $FixedSlotsTable createAlias(String alias) {
+    return $FixedSlotsTable(attachedDatabase, alias);
+  }
+}
+
+class FixedSlotRow extends DataClass implements Insertable<FixedSlotRow> {
+  final String id;
+  final DateTime updatedAt;
+  final bool deleted;
+  final String title;
+  final int weekday;
+  final int startMinute;
+  final int endMinute;
+  const FixedSlotRow({
+    required this.id,
+    required this.updatedAt,
+    required this.deleted,
+    required this.title,
+    required this.weekday,
+    required this.startMinute,
+    required this.endMinute,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['deleted'] = Variable<bool>(deleted);
+    map['title'] = Variable<String>(title);
+    map['weekday'] = Variable<int>(weekday);
+    map['start_minute'] = Variable<int>(startMinute);
+    map['end_minute'] = Variable<int>(endMinute);
+    return map;
+  }
+
+  FixedSlotsCompanion toCompanion(bool nullToAbsent) {
+    return FixedSlotsCompanion(
+      id: Value(id),
+      updatedAt: Value(updatedAt),
+      deleted: Value(deleted),
+      title: Value(title),
+      weekday: Value(weekday),
+      startMinute: Value(startMinute),
+      endMinute: Value(endMinute),
+    );
+  }
+
+  factory FixedSlotRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return FixedSlotRow(
+      id: serializer.fromJson<String>(json['id']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deleted: serializer.fromJson<bool>(json['deleted']),
+      title: serializer.fromJson<String>(json['title']),
+      weekday: serializer.fromJson<int>(json['weekday']),
+      startMinute: serializer.fromJson<int>(json['startMinute']),
+      endMinute: serializer.fromJson<int>(json['endMinute']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deleted': serializer.toJson<bool>(deleted),
+      'title': serializer.toJson<String>(title),
+      'weekday': serializer.toJson<int>(weekday),
+      'startMinute': serializer.toJson<int>(startMinute),
+      'endMinute': serializer.toJson<int>(endMinute),
+    };
+  }
+
+  FixedSlotRow copyWith({
+    String? id,
+    DateTime? updatedAt,
+    bool? deleted,
+    String? title,
+    int? weekday,
+    int? startMinute,
+    int? endMinute,
+  }) => FixedSlotRow(
+    id: id ?? this.id,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deleted: deleted ?? this.deleted,
+    title: title ?? this.title,
+    weekday: weekday ?? this.weekday,
+    startMinute: startMinute ?? this.startMinute,
+    endMinute: endMinute ?? this.endMinute,
+  );
+  FixedSlotRow copyWithCompanion(FixedSlotsCompanion data) {
+    return FixedSlotRow(
+      id: data.id.present ? data.id.value : this.id,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deleted: data.deleted.present ? data.deleted.value : this.deleted,
+      title: data.title.present ? data.title.value : this.title,
+      weekday: data.weekday.present ? data.weekday.value : this.weekday,
+      startMinute: data.startMinute.present
+          ? data.startMinute.value
+          : this.startMinute,
+      endMinute: data.endMinute.present ? data.endMinute.value : this.endMinute,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FixedSlotRow(')
+          ..write('id: $id, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deleted: $deleted, ')
+          ..write('title: $title, ')
+          ..write('weekday: $weekday, ')
+          ..write('startMinute: $startMinute, ')
+          ..write('endMinute: $endMinute')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    updatedAt,
+    deleted,
+    title,
+    weekday,
+    startMinute,
+    endMinute,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is FixedSlotRow &&
+          other.id == this.id &&
+          other.updatedAt == this.updatedAt &&
+          other.deleted == this.deleted &&
+          other.title == this.title &&
+          other.weekday == this.weekday &&
+          other.startMinute == this.startMinute &&
+          other.endMinute == this.endMinute);
+}
+
+class FixedSlotsCompanion extends UpdateCompanion<FixedSlotRow> {
+  final Value<String> id;
+  final Value<DateTime> updatedAt;
+  final Value<bool> deleted;
+  final Value<String> title;
+  final Value<int> weekday;
+  final Value<int> startMinute;
+  final Value<int> endMinute;
+  final Value<int> rowid;
+  const FixedSlotsCompanion({
+    this.id = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deleted = const Value.absent(),
+    this.title = const Value.absent(),
+    this.weekday = const Value.absent(),
+    this.startMinute = const Value.absent(),
+    this.endMinute = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  FixedSlotsCompanion.insert({
+    this.id = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deleted = const Value.absent(),
+    required String title,
+    required int weekday,
+    required int startMinute,
+    required int endMinute,
+    this.rowid = const Value.absent(),
+  }) : title = Value(title),
+       weekday = Value(weekday),
+       startMinute = Value(startMinute),
+       endMinute = Value(endMinute);
+  static Insertable<FixedSlotRow> custom({
+    Expression<String>? id,
+    Expression<DateTime>? updatedAt,
+    Expression<bool>? deleted,
+    Expression<String>? title,
+    Expression<int>? weekday,
+    Expression<int>? startMinute,
+    Expression<int>? endMinute,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deleted != null) 'deleted': deleted,
+      if (title != null) 'title': title,
+      if (weekday != null) 'weekday': weekday,
+      if (startMinute != null) 'start_minute': startMinute,
+      if (endMinute != null) 'end_minute': endMinute,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  FixedSlotsCompanion copyWith({
+    Value<String>? id,
+    Value<DateTime>? updatedAt,
+    Value<bool>? deleted,
+    Value<String>? title,
+    Value<int>? weekday,
+    Value<int>? startMinute,
+    Value<int>? endMinute,
+    Value<int>? rowid,
+  }) {
+    return FixedSlotsCompanion(
+      id: id ?? this.id,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deleted: deleted ?? this.deleted,
+      title: title ?? this.title,
+      weekday: weekday ?? this.weekday,
+      startMinute: startMinute ?? this.startMinute,
+      endMinute: endMinute ?? this.endMinute,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deleted.present) {
+      map['deleted'] = Variable<bool>(deleted.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (weekday.present) {
+      map['weekday'] = Variable<int>(weekday.value);
+    }
+    if (startMinute.present) {
+      map['start_minute'] = Variable<int>(startMinute.value);
+    }
+    if (endMinute.present) {
+      map['end_minute'] = Variable<int>(endMinute.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('FixedSlotsCompanion(')
+          ..write('id: $id, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deleted: $deleted, ')
+          ..write('title: $title, ')
+          ..write('weekday: $weekday, ')
+          ..write('startMinute: $startMinute, ')
+          ..write('endMinute: $endMinute, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -3228,6 +3800,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $HabitsTable habits = $HabitsTable(this);
   late final $ExpensesTable expenses = $ExpensesTable(this);
   late final $BudgetsTable budgets = $BudgetsTable(this);
+  late final $FixedSlotsTable fixedSlots = $FixedSlotsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -3239,6 +3812,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     habits,
     expenses,
     budgets,
+    fixedSlots,
   ];
 }
 
@@ -3452,6 +4026,7 @@ typedef $$TasksTableCreateCompanionBuilder = TasksCompanion Function({
   Value<DateTime?> deadline,
   Value<int?> estimateMinutes,
   Value<int?> actualMinutes,
+  Value<int?> startMinute,
   Value<String> goalPeriod,
   Value<bool> done,
   Value<int> rowid,
@@ -3471,6 +4046,7 @@ typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
   Value<DateTime?> deadline,
   Value<int?> estimateMinutes,
   Value<int?> actualMinutes,
+  Value<int?> startMinute,
   Value<String> goalPeriod,
   Value<bool> done,
   Value<int> rowid,
@@ -3551,6 +4127,11 @@ class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
 
   ColumnFilters<int> get actualMinutes => $composableBuilder(
     column: $table.actualMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get startMinute => $composableBuilder(
+    column: $table.startMinute,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3644,6 +4225,11 @@ class $$TasksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get startMinute => $composableBuilder(
+    column: $table.startMinute,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get goalPeriod => $composableBuilder(
     column: $table.goalPeriod,
     builder: (column) => ColumnOrderings(column),
@@ -3714,6 +4300,11 @@ class $$TasksTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get startMinute => $composableBuilder(
+    column: $table.startMinute,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get goalPeriod => $composableBuilder(
     column: $table.goalPeriod,
     builder: (column) => column,
@@ -3765,6 +4356,7 @@ class $$TasksTableTableManager
                 Value<DateTime?> deadline = const Value.absent(),
                 Value<int?> estimateMinutes = const Value.absent(),
                 Value<int?> actualMinutes = const Value.absent(),
+                Value<int?> startMinute = const Value.absent(),
                 Value<String> goalPeriod = const Value.absent(),
                 Value<bool> done = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -3783,6 +4375,7 @@ class $$TasksTableTableManager
                 deadline: deadline,
                 estimateMinutes: estimateMinutes,
                 actualMinutes: actualMinutes,
+                startMinute: startMinute,
                 goalPeriod: goalPeriod,
                 done: done,
                 rowid: rowid,
@@ -3803,6 +4396,7 @@ class $$TasksTableTableManager
                 Value<DateTime?> deadline = const Value.absent(),
                 Value<int?> estimateMinutes = const Value.absent(),
                 Value<int?> actualMinutes = const Value.absent(),
+                Value<int?> startMinute = const Value.absent(),
                 Value<String> goalPeriod = const Value.absent(),
                 Value<bool> done = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -3821,6 +4415,7 @@ class $$TasksTableTableManager
                 deadline: deadline,
                 estimateMinutes: estimateMinutes,
                 actualMinutes: actualMinutes,
+                startMinute: startMinute,
                 goalPeriod: goalPeriod,
                 done: done,
                 rowid: rowid,
@@ -4065,6 +4660,7 @@ typedef $$HabitsTableCreateCompanionBuilder = HabitsCompanion Function({
   Value<String?> teamId,
   Value<String> weekdays,
   Value<int?> targetMinutes,
+  Value<int?> startMinute,
   required DateTime startDate,
   Value<DateTime?> endDate,
   Value<int> rowid,
@@ -4077,6 +4673,7 @@ typedef $$HabitsTableUpdateCompanionBuilder = HabitsCompanion Function({
   Value<String?> teamId,
   Value<String> weekdays,
   Value<int?> targetMinutes,
+  Value<int?> startMinute,
   Value<DateTime> startDate,
   Value<DateTime?> endDate,
   Value<int> rowid,
@@ -4123,6 +4720,11 @@ class $$HabitsTableFilterComposer
 
   ColumnFilters<int> get targetMinutes => $composableBuilder(
     column: $table.targetMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get startMinute => $composableBuilder(
+    column: $table.startMinute,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4181,6 +4783,11 @@ class $$HabitsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get startMinute => $composableBuilder(
+    column: $table.startMinute,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get startDate => $composableBuilder(
     column: $table.startDate,
     builder: (column) => ColumnOrderings(column),
@@ -4221,6 +4828,11 @@ class $$HabitsTableAnnotationComposer
 
   GeneratedColumn<int> get targetMinutes => $composableBuilder(
     column: $table.targetMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get startMinute => $composableBuilder(
+    column: $table.startMinute,
     builder: (column) => column,
   );
 
@@ -4266,6 +4878,7 @@ class $$HabitsTableTableManager
                 Value<String?> teamId = const Value.absent(),
                 Value<String> weekdays = const Value.absent(),
                 Value<int?> targetMinutes = const Value.absent(),
+                Value<int?> startMinute = const Value.absent(),
                 Value<DateTime> startDate = const Value.absent(),
                 Value<DateTime?> endDate = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -4277,6 +4890,7 @@ class $$HabitsTableTableManager
                 teamId: teamId,
                 weekdays: weekdays,
                 targetMinutes: targetMinutes,
+                startMinute: startMinute,
                 startDate: startDate,
                 endDate: endDate,
                 rowid: rowid,
@@ -4290,6 +4904,7 @@ class $$HabitsTableTableManager
                 Value<String?> teamId = const Value.absent(),
                 Value<String> weekdays = const Value.absent(),
                 Value<int?> targetMinutes = const Value.absent(),
+                Value<int?> startMinute = const Value.absent(),
                 required DateTime startDate,
                 Value<DateTime?> endDate = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -4301,6 +4916,7 @@ class $$HabitsTableTableManager
                 teamId: teamId,
                 weekdays: weekdays,
                 targetMinutes: targetMinutes,
+                startMinute: startMinute,
                 startDate: startDate,
                 endDate: endDate,
                 rowid: rowid,
@@ -4863,6 +5479,253 @@ typedef $$BudgetsTableProcessedTableManager =
       BudgetRow,
       PrefetchHooks Function()
     >;
+typedef $$FixedSlotsTableCreateCompanionBuilder = FixedSlotsCompanion Function({
+  Value<String> id,
+  Value<DateTime> updatedAt,
+  Value<bool> deleted,
+  required String title,
+  required int weekday,
+  required int startMinute,
+  required int endMinute,
+  Value<int> rowid,
+});
+typedef $$FixedSlotsTableUpdateCompanionBuilder = FixedSlotsCompanion Function({
+  Value<String> id,
+  Value<DateTime> updatedAt,
+  Value<bool> deleted,
+  Value<String> title,
+  Value<int> weekday,
+  Value<int> startMinute,
+  Value<int> endMinute,
+  Value<int> rowid,
+});
+
+class $$FixedSlotsTableFilterComposer
+    extends Composer<_$AppDatabase, $FixedSlotsTable> {
+  $$FixedSlotsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get weekday => $composableBuilder(
+    column: $table.weekday,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get startMinute => $composableBuilder(
+    column: $table.startMinute,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get endMinute => $composableBuilder(
+    column: $table.endMinute,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$FixedSlotsTableOrderingComposer
+    extends Composer<_$AppDatabase, $FixedSlotsTable> {
+  $$FixedSlotsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get weekday => $composableBuilder(
+    column: $table.weekday,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get startMinute => $composableBuilder(
+    column: $table.startMinute,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get endMinute => $composableBuilder(
+    column: $table.endMinute,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$FixedSlotsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $FixedSlotsTable> {
+  $$FixedSlotsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get deleted =>
+      $composableBuilder(column: $table.deleted, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<int> get weekday =>
+      $composableBuilder(column: $table.weekday, builder: (column) => column);
+
+  GeneratedColumn<int> get startMinute => $composableBuilder(
+    column: $table.startMinute,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get endMinute =>
+      $composableBuilder(column: $table.endMinute, builder: (column) => column);
+}
+
+class $$FixedSlotsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $FixedSlotsTable,
+          FixedSlotRow,
+          $$FixedSlotsTableFilterComposer,
+          $$FixedSlotsTableOrderingComposer,
+          $$FixedSlotsTableAnnotationComposer,
+          $$FixedSlotsTableCreateCompanionBuilder,
+          $$FixedSlotsTableUpdateCompanionBuilder,
+          (
+            FixedSlotRow,
+            BaseReferences<_$AppDatabase, $FixedSlotsTable, FixedSlotRow>,
+          ),
+          FixedSlotRow,
+          PrefetchHooks Function()
+        > {
+  $$FixedSlotsTableTableManager(_$AppDatabase db, $FixedSlotsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$FixedSlotsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$FixedSlotsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$FixedSlotsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<bool> deleted = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<int> weekday = const Value.absent(),
+                Value<int> startMinute = const Value.absent(),
+                Value<int> endMinute = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => FixedSlotsCompanion(
+                id: id,
+                updatedAt: updatedAt,
+                deleted: deleted,
+                title: title,
+                weekday: weekday,
+                startMinute: startMinute,
+                endMinute: endMinute,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<bool> deleted = const Value.absent(),
+                required String title,
+                required int weekday,
+                required int startMinute,
+                required int endMinute,
+                Value<int> rowid = const Value.absent(),
+              }) => FixedSlotsCompanion.insert(
+                id: id,
+                updatedAt: updatedAt,
+                deleted: deleted,
+                title: title,
+                weekday: weekday,
+                startMinute: startMinute,
+                endMinute: endMinute,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$FixedSlotsTable, FixedSlotRow>(table),
+                  BaseReferences<_$AppDatabase, $FixedSlotsTable, FixedSlotRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$FixedSlotsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $FixedSlotsTable,
+      FixedSlotRow,
+      $$FixedSlotsTableFilterComposer,
+      $$FixedSlotsTableOrderingComposer,
+      $$FixedSlotsTableAnnotationComposer,
+      $$FixedSlotsTableCreateCompanionBuilder,
+      $$FixedSlotsTableUpdateCompanionBuilder,
+      (
+        FixedSlotRow,
+        BaseReferences<_$AppDatabase, $FixedSlotsTable, FixedSlotRow>,
+      ),
+      FixedSlotRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4878,4 +5741,6 @@ class $AppDatabaseManager {
       $$ExpensesTableTableManager(_db, _db.expenses);
   $$BudgetsTableTableManager get budgets =>
       $$BudgetsTableTableManager(_db, _db.budgets);
+  $$FixedSlotsTableTableManager get fixedSlots =>
+      $$FixedSlotsTableTableManager(_db, _db.fixedSlots);
 }
