@@ -1,0 +1,139 @@
+import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../contracts/task_contract.dart';
+import '../../contracts/task_provider.dart';
+import '../../data/database.dart';
+import '../../data/database_provider.dart';
+
+DateTime _dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
+
+/// Watches all non-deleted habits from the local Drift database.
+final habitsStreamProvider = StreamProvider<List<Habit>>((ref) {
+  final db = ref.watch(databaseProvider);
+  return (db.select(db.habits)
+        ..where((h) => h.deleted.equals(false))
+        ..orderBy([(h) => OrderingTerm.asc(h.startDate)]))
+      .watch();
+});
+
+/// Watches all task instances belonging to a given habit.
+final habitTasksStreamProvider =
+    StreamProvider.family<List<TaskItem>, String>((ref, habitId) {
+  return ref.watch(taskContractProvider).watchForHabit(habitId);
+});
+
+/// Watches completion dates (`done == true`) for a given habit.
+final habitCompletionDatesProvider =
+    StreamProvider.family<List<DateTime>, String>((ref, habitId) {
+  return ref.watch(habitsRepositoryProvider).habitCompletionDates(habitId);
+});
+
+/// Repository encapsulating Habits database queries and task-contract wiring.
+final habitsRepositoryProvider = Provider<HabitsRepository>((ref) {
+  return HabitsRepository(
+    db: ref.watch(databaseProvider),
+    taskContract: ref.watch(taskContractProvider),
+  );
+});
+
+class HabitsRepository {
+  HabitsRepository({
+    required this.db,
+    required this.taskContract,
+  });
+
+  final AppDatabase db;
+  final TaskContract taskContract;
+
+  /// Returns whether [habit] is scheduled for the calendar day of [date].
+  ///
+  /// `habit.weekdays` uses digits `"1"` (Monday) through `"7"` (Sunday).
+  bool isDueOn(Habit habit, DateTime date) {
+    final day = _dateOnly(date);
+    final start = _dateOnly(habit.startDate);
+    if (day.isBefore(start)) return false;
+
+    final end = habit.endDate == null ? null : _dateOnly(habit.endDate!);
+    if (end != null && day.isAfter(end)) return false;
+
+    return habit.weekdays.contains(day.weekday.toString());
+  }
+
+  /// Ensures a task instance exists for today if [habit] is due today.
+  ///
+  /// Relies on [TaskContract.add]'s built-in deduplication by `(habitId, date)`.
+  Future<void> ensureTodayInstance(Habit habit, {DateTime? now}) async {
+    final today = _dateOnly(now ?? DateTime.now());
+    if (!isDueOn(habit, today)) return;
+
+    await taskContract.add(
+      habit.name,
+      date: today,
+      habitId: habit.id,
+    );
+  }
+
+  /// Streams completion dates for [habitId] (`done == true`, non-null date),
+  /// ready to pass to `calculateCurrentStreak`.
+  Stream<List<DateTime>> habitCompletionDates(String habitId) {
+    return taskContract.watchForHabit(habitId).map(
+          (tasks) => tasks
+              .where((t) => t.done && t.date != null)
+              .map((t) => t.date!)
+              .toList(),
+        );
+  }
+
+  /// Inserts a new habit into the local Drift `Habits` table.
+  Future<void> addHabit({
+    required String name,
+    String weekdays = '1234567',
+    DateTime? startDate,
+  }) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+
+    await db.into(db.habits).insert(
+          HabitsCompanion.insert(
+            name: trimmed,
+            weekdays: Value(weekdays),
+            startDate: _dateOnly(startDate ?? DateTime.now()),
+          ),
+        );
+  }
+
+  /// Marks a habit's task instance done/undone through [TaskContract].
+  Future<void> setTaskDone(String taskId, bool done) {
+    return taskContract.setDone(taskId, done);
+  }
+}
+
+// TODO: once dayStartHour becomes configurable, bucket rest days through
+// the same _habitDay logic as streak_logic.dart, or they'll disagree.
+/// Computes unscheduled weekdays between the earliest completion and [now]
+/// so custom weekday habits do not break streaks on off-days.
+List<DateTime> restDaysForHabit(
+  Habit habit,
+  List<DateTime> completionDates, {
+  DateTime? now,
+}) {
+  if (completionDates.isEmpty || habit.weekdays.length >= 7) {
+    return const [];
+  }
+
+  final today = _dateOnly(now ?? DateTime.now());
+  final earliest = completionDates
+      .map(_dateOnly)
+      .reduce((a, b) => a.isBefore(b) ? a : b);
+
+  final restDays = <DateTime>[];
+  var cursor = earliest;
+  while (!cursor.isAfter(today)) {
+    if (!habit.weekdays.contains(cursor.weekday.toString())) {
+      restDays.add(cursor);
+    }
+    cursor = DateTime(cursor.year, cursor.month, cursor.day + 1);
+  }
+  return restDays;
+}

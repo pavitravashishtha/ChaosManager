@@ -1,0 +1,110 @@
+// Pure streak and level calculations for habits.
+
+/// Maps [dateTime] to its UTC midnight habit-day given [dayStartHour] (0–23).
+///
+/// Timestamps before [dayStartHour] belong to the previous habit-day; using UTC
+/// midnight for the bucket prevents daylight saving shifts during day math.
+DateTime _habitDay(DateTime dateTime, int dayStartHour) {
+  final calendarDate = DateTime.utc(dateTime.year, dateTime.month, dateTime.day);
+  if (dateTime.hour < dayStartHour) {
+    return calendarDate.subtract(const Duration(days: 1));
+  }
+  return calendarDate;
+}
+
+/// Returns the current consecutive-day streak counting backward from the active
+/// anchor habit-day derived from [now] (defaults to `DateTime.now()`).
+///
+/// - [dayStartHour] (0–23, default `0`) defines the hour a new habit-day
+///   begins. Any timestamp before [dayStartHour] belongs to the previous
+///   habit-day. All comparisons (completions, [restDays], and [now]) use this
+///   same habit-day bucketing.
+/// - [graceHours] (default `8`) defines how many hours after a habit-day's
+///   rollover boundary the new habit-day is not yet treated as a streak-
+///   breaking miss. Within `[0, graceHours)` of rollover, if the current
+///   habit-day has no completion yet, the previous habit-day is used as the
+///   anchor; if the current habit-day is already completed, it counts
+///   immediately.
+/// - A habit-day listed in [restDays] does not break the streak even if there
+///   is no completion on that day. Uncompleted rest days preserve the streak
+///   without adding to the completed-day count; completing a habit on a rest
+///   day still counts as a completed day.
+int calculateCurrentStreak(
+  List<DateTime> completionDates, {
+  List<DateTime> restDays = const [],
+  DateTime? now,
+  int dayStartHour = 0,
+  int graceHours = 8,
+}) {
+  RangeError.checkValueInInterval(dayStartHour, 0, 23, 'dayStartHour');
+  RangeError.checkNotNegative(graceHours, 'graceHours');
+
+  if (completionDates.isEmpty) {
+    return 0;
+  }
+
+  final completedSet = completionDates
+      .map((date) => _habitDay(date, dayStartHour))
+      .toSet();
+  final restSet = restDays
+      .map((date) => _habitDay(date, dayStartHour))
+      .toSet();
+  final earliestCompletion = completedSet.reduce(
+    (earliest, date) => date.isBefore(earliest) ? date : earliest,
+  );
+
+  final effectiveNow = now ?? DateTime.now();
+  final currentHabitDay = _habitDay(effectiveNow, dayStartHour);
+  final currentHabitDayStart = effectiveNow.isUtc
+      ? DateTime.utc(
+          currentHabitDay.year,
+          currentHabitDay.month,
+          currentHabitDay.day,
+          dayStartHour,
+        )
+      : DateTime(
+          currentHabitDay.year,
+          currentHabitDay.month,
+          currentHabitDay.day,
+          dayStartHour,
+        );
+
+  final inGraceWindow =
+      effectiveNow.difference(currentHabitDayStart) <
+      Duration(hours: graceHours);
+
+  var cursor = inGraceWindow && !completedSet.contains(currentHabitDay)
+      ? currentHabitDay.subtract(const Duration(days: 1))
+      : currentHabitDay;
+  var streak = 0;
+
+  while (!cursor.isBefore(earliestCompletion)) {
+    if (completedSet.contains(cursor)) {
+      streak++;
+    } else if (!restSet.contains(cursor)) {
+      break;
+    }
+    cursor = cursor.subtract(const Duration(days: 1));
+  }
+
+  return streak;
+}
+
+/// Returns a habit's level (1 to 5) based on its lifetime [totalCompletions].
+///
+/// Thresholds:
+/// - Level 1: 0–6 completions
+/// - Level 2: 7–20 completions
+/// - Level 3: 21–49 completions
+/// - Level 4: 50–99 completions
+/// - Level 5: 100+ completions
+///
+/// Because levels depend on total completions rather than the current streak,
+/// a missed day never lowers a habit's level.
+int calculateLevel(int totalCompletions) {
+  if (totalCompletions >= 100) return 5;
+  if (totalCompletions >= 50) return 4;
+  if (totalCompletions >= 21) return 3;
+  if (totalCompletions >= 7) return 2;
+  return 1;
+}
