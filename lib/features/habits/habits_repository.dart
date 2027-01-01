@@ -8,6 +8,31 @@ import '../../data/database_provider.dart';
 
 DateTime _dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
 
+/// Returns a key unique to [habit] and the calendar day of [now], e.g.
+/// `"<habitId>|2026-12-31"`. A new calendar day always yields a new key.
+String dayKeyFor(Habit habit, DateTime now) {
+  final day = _dateOnly(now);
+  final mm = day.month.toString().padLeft(2, '0');
+  final dd = day.day.toString().padLeft(2, '0');
+  return '${habit.id}|${day.year}-$mm-$dd';
+}
+
+/// Returns the habits whose [dayKeyFor] for [now] is not yet in
+/// [ensuredKeys], i.e. habits that still need `ensureTodayInstance` today.
+///
+/// Pure: does not modify [ensuredKeys].
+List<Habit> habitsNeedingEnsure(
+  Iterable<Habit> habits,
+  Set<String> ensuredKeys,
+  DateTime now,
+) {
+  return habits.where((h) => !ensuredKeys.contains(dayKeyFor(h, now))).toList();
+}
+
+/// Whether [now] falls on a different calendar day than [previous].
+bool hasCalendarDayChanged(DateTime previous, DateTime now) =>
+    _dateOnly(previous) != _dateOnly(now);
+
 /// Watches all non-deleted habits from the local Drift database.
 final habitsStreamProvider = StreamProvider<List<Habit>>((ref) {
   final db = ref.watch(databaseProvider);
