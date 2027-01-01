@@ -4,6 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planner/app/app.dart';
+import 'package:planner/contracts/fake_tasks.dart';
+import 'package:planner/contracts/task_provider.dart';
 import 'package:planner/data/database.dart';
 import 'package:planner/data/database_provider.dart';
 
@@ -20,6 +22,7 @@ void main() {
             ref.onDispose(db.close);
             return db;
           }),
+          taskContractProvider.overrideWith((ref) => FakeTasks()),
         ],
         child: const PlannerApp(),
       ),
