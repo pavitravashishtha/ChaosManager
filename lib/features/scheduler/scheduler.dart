@@ -66,15 +66,17 @@ const fillPercent = 65;
 const daysWithoutDeadline = 14;
 
 /// [restDays] uses DateTime.monday to DateTime.sunday.
+/// [busy] is the minutes already planned on each day.
 Plan makePlan(
   List<ScheduleTask> tasks, {
   required DateTime today,
   required int freeMinutesPerDay,
   Set<int> restDays = const {},
+  Map<DateTime, int> busy = const {},
 }) {
   final start = DateTime(today.year, today.month, today.day);
   final capacity = freeMinutesPerDay * fillPercent ~/ 100;
-  final load = <DateTime, int>{};
+  final load = {...busy};
   final sessions = <Session>[];
   final warnings = <PlanWarning>[];
 
