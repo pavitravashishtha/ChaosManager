@@ -152,11 +152,13 @@ class HabitsRepository {
         );
   }
 
-  /// Updates an existing habit's [name] and [weekdays] in place.
+  /// Updates an existing habit's [name] in place.
+  ///
+  /// Weekdays are intentionally immutable after creation so editing a habit
+  /// never retroactively alters past rest-day history.
   Future<void> updateHabit(
     String habitId, {
     required String name,
-    required String weekdays,
   }) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
@@ -164,7 +166,6 @@ class HabitsRepository {
     await (db.update(db.habits)..where((h) => h.id.equals(habitId))).write(
       HabitsCompanion(
         name: Value(trimmed),
-        weekdays: Value(weekdays),
         updatedAt: Value(DateTime.now().toUtc()),
       ),
     );

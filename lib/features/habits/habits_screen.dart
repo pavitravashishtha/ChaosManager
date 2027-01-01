@@ -85,7 +85,6 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     await ref.read(habitsRepositoryProvider).updateHabit(
           habit.id,
           name: result.name,
-          weekdays: result.weekdays,
         );
   }
 
@@ -372,18 +371,27 @@ class _HabitFormDialogState extends State<_HabitFormDialog> {
                 FilterChip(
                   label: Text(_dayLabels[day - 1]),
                   selected: _selectedWeekdays.contains(day),
-                  onSelected: (selected) {
-                    setState(() {
-                      if (selected) {
-                        _selectedWeekdays.add(day);
-                      } else if (_selectedWeekdays.length > 1) {
-                        _selectedWeekdays.remove(day);
-                      }
-                    });
-                  },
+                  onSelected: _isEditing
+                      ? null
+                      : (selected) {
+                          setState(() {
+                            if (selected) {
+                              _selectedWeekdays.add(day);
+                            } else if (_selectedWeekdays.length > 1) {
+                              _selectedWeekdays.remove(day);
+                            }
+                          });
+                        },
                 ),
             ],
           ),
+          if (_isEditing) ...[
+            const SizedBox(height: 8),
+            Text(
+              "Schedule can't be changed after a habit is created",
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
         ],
       ),
       actions: [
