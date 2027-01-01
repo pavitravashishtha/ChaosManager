@@ -65,6 +65,46 @@ void main() {
     });
   });
 
+  group('buildHabitHistory', () {
+    test('caps at 90 days, oldest first', () {
+      final habit = Habit(
+        id: 'h1',
+        updatedAt: DateTime.utc(2026, 1, 1),
+        deleted: false,
+        name: 'Old habit',
+        weekdays: '1234567',
+        startDate: DateTime(2026, 1, 1),
+      );
+      final history =
+          buildHabitHistory(habit, const [], now: DateTime(2026, 12, 31, 12));
+      expect(history.length, 90);
+      expect(history.first.date, DateTime(2026, 10, 3));
+      expect(history.last.date, DateTime(2026, 12, 31));
+      expect(history.last.status, HabitDayStatus.pending);
+      expect(history.first.status, HabitDayStatus.missed);
+    });
+
+    test('stops at endDate for archived habits', () {
+      final habit = Habit(
+        id: 'h1',
+        updatedAt: DateTime.utc(2026, 12, 1),
+        deleted: false,
+        name: 'Archived',
+        weekdays: '1234567',
+        startDate: DateTime(2026, 12, 20),
+        endDate: DateTime(2026, 12, 25),
+      );
+      final history = buildHabitHistory(
+        habit,
+        [DateTime(2026, 12, 25)],
+        now: DateTime(2026, 12, 31),
+      );
+      expect(history.length, 6);
+      expect(history.last.date, DateTime(2026, 12, 25));
+      expect(history.last.status, HabitDayStatus.completed);
+    });
+  });
+
   group('hasCalendarDayChanged', () {
     test('false within a day, true across midnight', () {
       expect(

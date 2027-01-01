@@ -7,6 +7,7 @@ import 'package:planner/contracts/fake_tasks.dart';
 import 'package:planner/contracts/task_provider.dart';
 import 'package:planner/data/database.dart';
 import 'package:planner/data/database_provider.dart';
+import 'package:planner/features/habits/habit_detail_screen.dart';
 import 'package:planner/features/habits/habits_screen.dart';
 
 AppDatabase _createMemoryDb() {
@@ -114,6 +115,40 @@ void main() {
 
       expect(find.text('Morning walk'), findsOneWidget);
       expect(find.text('Streak: 0  •  Level 1'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(Duration.zero);
+    });
+
+    testWidgets('tapping a habit tile opens its detail screen',
+        (tester) async {
+      final db = _createMemoryDb();
+      final fakeTasks = FakeTasks();
+      final now = DateTime.now();
+
+      await db.into(db.habits).insert(
+            HabitsCompanion.insert(
+              id: const Value('h-stretch'),
+              name: 'Stretch',
+              startDate: DateTime(now.year, now.month, now.day),
+            ),
+          );
+
+      await tester.pumpWidget(_buildTestApp(db: db, fakeTasks: fakeTasks));
+      await tester.pumpAndSettle();
+      expect(find.byType(HabitDetailScreen), findsNothing);
+
+      // Tap the tile title, not the checkbox.
+      await tester.tap(find.text('Stretch'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HabitDetailScreen), findsOneWidget);
+      expect(find.text('Habit history'), findsOneWidget);
+      // Today's checkbox was not toggled by the tile tap.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      final checkbox = tester.widget<Checkbox>(find.byType(Checkbox));
+      expect(checkbox.value, isFalse);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(Duration.zero);
