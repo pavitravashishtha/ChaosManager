@@ -9,6 +9,7 @@ import 'drift_tasks.dart';
 import 'month_grid.dart';
 import 'progress_bar.dart';
 import 'tags_screen.dart';
+import 'task_details_dialog.dart';
 import 'task_tags_dialog.dart';
 import 'tasks_providers.dart';
 import 'text_dialog.dart';
@@ -126,6 +127,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
 
   void _menu(String choice, TaskItem task) {
     switch (choice) {
+      case 'details':
+        if (task is TaskEntry) _details(task);
       case 'subtask':
         _addSubtask(task);
       case 'date':
@@ -156,6 +159,22 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
     if (title == null || title.isEmpty) return;
 
     await tasks.addSubtask(task.id, title);
+  }
+
+  Future<void> _details(TaskEntry task) async {
+    final tasks = ref.read(driftTasksProvider);
+    final details = await showDialog<TaskDetails>(
+      context: context,
+      builder: (_) => TaskDetailsDialog(task),
+    );
+    if (details == null) return;
+
+    await tasks.setDetails(
+      task.id,
+      deadline: details.deadline,
+      estimateMinutes: details.minutes,
+      priority: details.priority,
+    );
   }
 
   Future<void> _addGoal(String period) async {
@@ -238,6 +257,14 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
       if (_view == _View.all && period != 'day') '${period}ly goal',
       if (_view == _View.all && task.date != null)
         MaterialLocalizations.of(context).formatMediumDate(task.date!),
+      if (task is TaskEntry && task.deadline != null)
+        'Due ${MaterialLocalizations.of(context).formatMediumDate(task.deadline!)}',
+      if (task is TaskEntry && task.startMinute != null)
+        'Starts ${TimeOfDay(hour: task.startMinute! ~/ 60, minute: task.startMinute! % 60).format(context)}',
+      if (task is TaskEntry && task.estimateMinutes != null)
+        '${task.estimateMinutes} min',
+      if (task is TaskEntry && task.priority == 2) 'Medium priority',
+      if (task is TaskEntry && task.priority == 3) 'High priority',
       ...names,
     ];
 
@@ -259,6 +286,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         tooltip: 'Task options',
         onSelected: (choice) => _menu(choice, task),
         itemBuilder: (_) => [
+          const PopupMenuItem(value: 'details', child: Text('Details')),
           if (!isSubtask)
             const PopupMenuItem(value: 'subtask', child: Text('Add subtask')),
           if (canMove)

@@ -109,3 +109,6 @@ Core idea: plan better, stay consistent, spend wisely, without burnout.
 - How is an encryption key moved to a user's second device, and recovered if lost?
 - If two devices edit the same record offline, is "latest edit wins" enough?
 - Who on the team owns which milestone?
+
+- **FixedSlot**: title, weekday, startMinute, endMinute
+- Task also has startMinute (optional)
