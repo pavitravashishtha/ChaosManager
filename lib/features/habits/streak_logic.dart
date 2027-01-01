@@ -113,6 +113,7 @@ bool shouldCelebrate(int previousStreak, int newStreak) =>
 /// Builds a short milestone celebration message when a tick crosses a streak
 /// threshold, a level threshold, or both; returns `null` otherwise.
 String? celebrationMessage({
+  required String habitName,
   required int previousStreak,
   required int newStreak,
   required int previousCompletions,
@@ -124,13 +125,13 @@ String? celebrationMessage({
   final leveledUp = nextLevel > prevLevel;
 
   if (streakMilestone != null && leveledUp) {
-    return '$streakMilestone-day streak! 🔥 Level up — Level $nextLevel!';
+    return '$habitName: $streakMilestone-day streak! 🔥 Level up — Level $nextLevel!';
   }
   if (streakMilestone != null) {
-    return '$streakMilestone-day streak! 🔥';
+    return '$habitName: $streakMilestone-day streak! 🔥';
   }
   if (leveledUp) {
-    return 'Level up — Level $nextLevel!';
+    return '$habitName: Level up — Level $nextLevel!';
   }
   return null;
 }

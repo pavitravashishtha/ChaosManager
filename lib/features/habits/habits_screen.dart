@@ -247,6 +247,7 @@ class _HabitTile extends ConsumerWidget {
                     final nextStats =
                         habitStatsFor(habit, projectedTasks, now: now);
                     celebration = celebrationMessage(
+                      habitName: habit.name,
                       previousStreak: stats.streak,
                       newStreak: nextStats.streak,
                       previousCompletions: stats.totalDone,

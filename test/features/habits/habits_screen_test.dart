@@ -165,7 +165,7 @@ void main() {
 
       expect(find.text('Streak: 7  •  Level 2'), findsOneWidget);
       expect(
-        find.text('7-day streak! 🔥 Level up — Level 2!'),
+        find.text('Daily code: 7-day streak! 🔥 Level up — Level 2!'),
         findsOneWidget,
       );
       expect(find.text('Undo'), findsOneWidget);

@@ -302,36 +302,41 @@ void main() {
   });
 
   group('celebrationMessage', () {
-    test('formats streak, level, and combined milestone messages', () {
+    test('formats streak, level, and combined milestone messages with habit name',
+        () {
       expect(
         celebrationMessage(
+          habitName: 'Morning run',
           previousStreak: 6,
           newStreak: 7,
           previousCompletions: 6,
           newCompletions: 7,
         ),
-        '7-day streak! 🔥 Level up — Level 2!',
+        'Morning run: 7-day streak! 🔥 Level up — Level 2!',
       );
       expect(
         celebrationMessage(
+          habitName: 'Morning run',
           previousStreak: 6,
           newStreak: 7,
           previousCompletions: 10,
           newCompletions: 11,
         ),
-        '7-day streak! 🔥',
+        'Morning run: 7-day streak! 🔥',
       );
       expect(
         celebrationMessage(
+          habitName: 'Morning run',
           previousStreak: 1,
           newStreak: 2,
           previousCompletions: 20,
           newCompletions: 21,
         ),
-        'Level up — Level 3!',
+        'Morning run: Level up — Level 3!',
       );
       expect(
         celebrationMessage(
+          habitName: 'Morning run',
           previousStreak: 7,
           newStreak: 8,
           previousCompletions: 10,
