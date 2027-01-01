@@ -21,16 +21,17 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
   /// Keys from [dayKeyFor] (habit id + calendar day) already ensured.
   final Set<String> _ensuredDayKeys = {};
   Timer? _dayCheckTimer;
-  DateTime _lastSeenDay = DateTime.now();
+  late DateTime _lastSeenDay;
   bool _showArchived = false;
 
   @override
   void initState() {
     super.initState();
+    _lastSeenDay = ref.read(habitClockProvider)();
     // Thin wiring only: the decision logic lives in habits_repository.dart.
     _dayCheckTimer = Timer.periodic(
       const Duration(minutes: 1),
-      (_) => _onDayCheckTick(DateTime.now()),
+      (_) => _onDayCheckTick(ref.read(habitClockProvider)()),
     );
   }
 
@@ -148,7 +149,7 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
         error: (error, _) => Center(child: Text('Error loading habits: $error')),
         data: (habits) {
           if (!_showArchived) {
-            _ensureTodayForHabits(habits, DateTime.now());
+            _ensureTodayForHabits(habits, ref.read(habitClockProvider)());
           }
 
           if (habits.isEmpty) {
@@ -209,7 +210,7 @@ class _HabitTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tasksAsync = ref.watch(habitTasksStreamProvider(habit.id));
-    final now = DateTime.now();
+    final now = ref.read(habitClockProvider)();
 
     final tasks = tasksAsync.asData?.value ?? const <TaskItem>[];
 
