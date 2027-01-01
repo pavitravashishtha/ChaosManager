@@ -183,6 +183,7 @@ class _AddHabitDialogState extends State<_AddHabitDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: const Text('Add habit'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
