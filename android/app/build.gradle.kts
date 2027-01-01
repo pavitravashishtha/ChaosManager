@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "com.chaosmanager.planner"
-    compileSdk = flutter.compileSdkVersion
+    // permission_handler_android 14.2.1 compiles against API 37.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

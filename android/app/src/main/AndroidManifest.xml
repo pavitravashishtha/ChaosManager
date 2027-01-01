@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Sensitive runtime permission (Android 6+): requested at runtime only when
+         the user triggers SMS inbox scanning for transaction drafts. -->
+    <uses-permission android:name="android.permission.READ_SMS" />
+
     <application
         android:label="ChaosManager"
         android:name="${applicationName}"

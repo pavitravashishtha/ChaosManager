@@ -4,10 +4,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planner/app/app.dart';
+import 'package:planner/contracts/expense_provider.dart';
 import 'package:planner/contracts/fake_tasks.dart';
 import 'package:planner/contracts/task_provider.dart';
 import 'package:planner/data/database.dart';
 import 'package:planner/data/database_provider.dart';
+import 'package:planner/features/expenses/repository/fake_expense_repository.dart';
 
 void main() {
   testWidgets('app opens with navigation', (tester) async {
@@ -23,6 +25,9 @@ void main() {
             return db;
           }),
           taskContractProvider.overrideWith((ref) => FakeTasks()),
+          expenseContractProvider.overrideWith(
+            (ref) => FakeExpenseRepository(),
+          ),
         ],
         child: const PlannerApp(),
       ),
