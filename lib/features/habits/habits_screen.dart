@@ -228,6 +228,7 @@ class _HabitTile extends ConsumerWidget {
 
     return Card(
       child: ListTile(
+        contentPadding: const EdgeInsets.only(left: 8, right: 4),
         leading: Checkbox(
           value: todayTask?.done ?? false,
           onChanged: todayTask == null
@@ -284,7 +285,11 @@ class _HabitTile extends ConsumerWidget {
                   );
                 },
         ),
-        title: Text(habit.name),
+        title: Text(
+          habit.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => HabitDetailScreen(habit: habit),
@@ -294,6 +299,8 @@ class _HabitTile extends ConsumerWidget {
           dueToday
               ? 'Streak: $streak  •  Level $level'
               : 'Rest day  •  Streak: $streak  •  Level $level',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -301,11 +308,13 @@ class _HabitTile extends ConsumerWidget {
             IconButton(
               icon: const Icon(Icons.edit_outlined),
               tooltip: 'Edit habit',
+              visualDensity: VisualDensity.compact,
               onPressed: onEdit,
             ),
             IconButton(
               icon: const Icon(Icons.archive_outlined),
               tooltip: 'Archive habit',
+              visualDensity: VisualDensity.compact,
               onPressed: onArchive,
             ),
           ],
@@ -404,6 +413,7 @@ class _HabitFormDialogState extends State<_HabitFormDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: Text(_isEditing ? 'Edit habit' : 'Add habit'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
