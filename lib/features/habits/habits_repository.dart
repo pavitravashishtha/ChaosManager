@@ -7,6 +7,8 @@ import '../../data/database.dart';
 import '../../data/database_provider.dart';
 import 'streak_logic.dart';
 
+export 'streak_logic.dart' show bestStreakEver, completionRate;
+
 DateTime _dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
 
 /// Returns a key unique to [habit] and the calendar day of [now], e.g.
@@ -186,7 +188,61 @@ class HabitsRepository {
   Future<void> setTaskDone(String taskId, bool done) {
     return taskContract.setDone(taskId, done);
   }
+
+  /// Gathers current streak, best streak ever, 30-day completion rate, and
+  /// total lifetime completions for [habit] from its [tasks].
+  HabitSummaryStats summaryStatsFor(
+    Habit habit,
+    List<TaskItem> tasks, {
+    DateTime? now,
+  }) {
+    final at = now ?? DateTime.now();
+    final today = _dateOnly(at);
+    final completionDates = tasks
+        .where((t) => t.done && t.date != null)
+        .map((t) => t.date!)
+        .toList();
+
+    final thirtyDaysAgo = DateTime(today.year, today.month, today.day - 29);
+    final habitStart = _dateOnly(habit.startDate);
+    final windowStart =
+        habitStart.isAfter(thirtyDaysAgo) ? habitStart : thirtyDaysAgo;
+
+    final allRestDays = restDaysForHabit(
+      habit,
+      [habitStart, windowStart, ...completionDates],
+      now: at,
+    );
+
+    return (
+      currentStreak: calculateCurrentStreak(
+        completionDates,
+        restDays: allRestDays,
+        now: at,
+      ),
+      bestStreak: bestStreakEver(
+        completionDates,
+        restDays: allRestDays,
+        now: at,
+      ),
+      completionRate30Days: completionRate(
+        completionDates,
+        allRestDays,
+        since: windowStart,
+        now: at,
+      ),
+      totalCompletions: completionDates.length,
+    );
+  }
 }
+
+/// Summary stats shown per habit on the all-habits stats screen.
+typedef HabitSummaryStats = ({
+  int currentStreak,
+  int bestStreak,
+  double completionRate30Days,
+  int totalCompletions,
+});
 
 // TODO: once dayStartHour becomes configurable, bucket rest days through
 // the same _habitDay logic as streak_logic.dart, or they'll disagree.
