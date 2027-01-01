@@ -240,7 +240,7 @@ class HabitsRepository {
 typedef HabitSummaryStats = ({
   int currentStreak,
   int bestStreak,
-  double completionRate30Days,
+  double? completionRate30Days,
   int totalCompletions,
 });
 

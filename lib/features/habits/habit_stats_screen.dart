@@ -54,7 +54,8 @@ class _HabitStatsRow extends ConsumerWidget {
         const <TaskItem>[];
     final repo = ref.read(habitsRepositoryProvider);
     final stats = repo.summaryStatsFor(habit, tasks, now: now);
-    final ratePercent = stats.completionRate30Days.round();
+    final rate = stats.completionRate30Days;
+    final rateText = rate == null ? '—' : '${rate.round()}%';
 
     return Card(
       child: Padding(
@@ -73,7 +74,7 @@ class _HabitStatsRow extends ConsumerWidget {
               children: [
                 Text('Current: ${stats.currentStreak}'),
                 Text('Best: ${stats.bestStreak}'),
-                Text('30d rate: $ratePercent%'),
+                Text('30d rate: $rateText'),
                 Text('Total: ${stats.totalCompletions}'),
               ],
             ),

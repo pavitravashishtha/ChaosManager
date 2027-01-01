@@ -63,6 +63,17 @@ void main() {
       await fakeTasks.setDone('${taskId++}', true);
     }
 
+    // Habit 3 (Sunday-only): started Thu Dec 31, checked Thu Dec 31 -> zero
+    // scheduled days in window, so 30d rate must show "—" rather than "0%".
+    await db.into(db.habits).insert(
+          HabitsCompanion.insert(
+            id: const Value('h-sunday'),
+            name: 'Sunday review',
+            weekdays: const Value('7'),
+            startDate: DateTime(2026, 12, 31),
+          ),
+        );
+
     // Archived habit (endDate in past): excluded from active stats list.
     await db.into(db.habits).insert(
           HabitsCompanion.insert(
@@ -89,6 +100,7 @@ void main() {
 
     expect(find.text('Run'), findsOneWidget);
     expect(find.text('Read'), findsOneWidget);
+    expect(find.text('Sunday review'), findsOneWidget);
     expect(find.text('Old habit'), findsNothing);
 
     // Run stats: current 3, best 10, 30d rate 10%, total 13.
@@ -101,6 +113,10 @@ void main() {
     expect(find.text('Best: 3'), findsOneWidget);
     expect(find.text('30d rate: 75%'), findsOneWidget);
     expect(find.text('Total: 6'), findsOneWidget);
+
+    // Sunday review: all-rest window shows em-dash instead of misleading 0%.
+    expect(find.text('30d rate: —'), findsOneWidget);
+    expect(find.text('30d rate: 0%'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(Duration.zero);
