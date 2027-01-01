@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../contracts/task_contract.dart';
 import '../../data/database.dart';
 import 'habit_detail_screen.dart';
+import 'habit_stats_screen.dart';
 import 'habits_repository.dart';
 import 'streak_logic.dart';
 
@@ -124,6 +125,15 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
       appBar: AppBar(
         title: Text(_showArchived ? 'Archived habits' : 'Habits'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.bar_chart),
+            tooltip: 'Habit stats',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const HabitStatsScreen(),
+              ),
+            ),
+          ),
           TextButton.icon(
             onPressed: () => setState(() => _showArchived = !_showArchived),
             icon: Icon(

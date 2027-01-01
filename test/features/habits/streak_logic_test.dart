@@ -346,4 +346,89 @@ void main() {
       );
     });
   });
+
+  group('bestStreakEver', () {
+    test('returns 0 for zero completions', () {
+      expect(bestStreakEver([]), 0);
+    });
+
+    test('finds an earlier longer streak even when current streak is shorter',
+        () {
+      // 10-day streak two months ago (Oct 1–10), then a long break,
+      // then a 3-day current streak (Dec 29–31).
+      final completions = [
+        for (var d = 1; d <= 10; d++) DateTime(2026, 10, d, 10, 0),
+        DateTime(2026, 12, 29, 10, 0),
+        DateTime(2026, 12, 30, 10, 0),
+        DateTime(2026, 12, 31, 10, 0),
+      ];
+      final now = DateTime(2026, 12, 31, 12, 0);
+
+      expect(calculateCurrentStreak(completions, now: now), 3);
+      expect(bestStreakEver(completions, now: now), 10);
+    });
+
+    test('bridges across rest days and respects dayStartHour', () {
+      final completions = [
+        DateTime(2026, 12, 10, 20, 0), // habit-day Dec 10
+        DateTime(2026, 12, 12, 2, 0), // 2am -> habit-day Dec 11
+        // Dec 12 is a rest day
+        DateTime(2026, 12, 13, 18, 0), // habit-day Dec 13
+        DateTime(2026, 12, 14, 18, 0), // habit-day Dec 14
+      ];
+      final restDays = [DateTime(2026, 12, 12, 12, 0)];
+
+      expect(
+        bestStreakEver(
+          completions,
+          restDays: restDays,
+          dayStartHour: 8,
+          now: DateTime(2026, 12, 31, 12, 0),
+        ),
+        4,
+      );
+    });
+  });
+
+  group('completionRate', () {
+    test('computes percentage over non-rest days in a mixed window', () {
+      // 10-day window: Dec 22..31. Sat Dec 26 & Sun Dec 27 are rest days -> 8 eligible.
+      // 6 eligible days completed -> 75.0%.
+      final since = DateTime(2026, 12, 22);
+      final now = DateTime(2026, 12, 31, 12, 0);
+      final restDays = [DateTime(2026, 12, 26), DateTime(2026, 12, 27)];
+      final completions = [
+        DateTime(2026, 12, 20), // outside window (ignored)
+        DateTime(2026, 12, 22),
+        DateTime(2026, 12, 23),
+        DateTime(2026, 12, 24),
+        DateTime(2026, 12, 28),
+        DateTime(2026, 12, 29),
+        DateTime(2026, 12, 30),
+      ];
+
+      expect(
+        completionRate(completions, restDays, since: since, now: now),
+        closeTo(75.0, 0.001),
+      );
+    });
+
+    test('handles 0%, 100%, all-rest, and empty windows safely', () {
+      final since = DateTime(2026, 12, 29);
+      final now = DateTime(2026, 12, 31, 12, 0);
+      final allDays = [
+        DateTime(2026, 12, 29),
+        DateTime(2026, 12, 30),
+        DateTime(2026, 12, 31),
+      ];
+
+      expect(completionRate([], [], since: since, now: now), 0.0);
+      expect(completionRate(allDays, [], since: since, now: now), 100.0);
+      expect(completionRate([], allDays, since: since, now: now), 0.0);
+      expect(
+        completionRate(allDays, [], since: now, now: since),
+        0.0,
+      );
+    });
+  });
 }

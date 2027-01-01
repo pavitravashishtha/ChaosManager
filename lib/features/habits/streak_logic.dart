@@ -12,6 +12,30 @@ DateTime _habitDay(DateTime dateTime, int dayStartHour) {
   return calendarDate;
 }
 
+/// Walks backward day-by-day from [anchor] down to [earliest], counting
+/// completed habit-days and skipping uncompleted [restSet] days without
+/// breaking the streak.
+int _streakEndingAt(
+  DateTime anchor,
+  DateTime earliest,
+  Set<DateTime> completedSet,
+  Set<DateTime> restSet,
+) {
+  var cursor = anchor;
+  var streak = 0;
+
+  while (!cursor.isBefore(earliest)) {
+    if (completedSet.contains(cursor)) {
+      streak++;
+    } else if (!restSet.contains(cursor)) {
+      break;
+    }
+    cursor = cursor.subtract(const Duration(days: 1));
+  }
+
+  return streak;
+}
+
 /// Returns the current consecutive-day streak counting backward from the active
 /// anchor habit-day derived from [now] (defaults to `DateTime.now()`).
 ///
@@ -73,21 +97,112 @@ int calculateCurrentStreak(
       effectiveNow.difference(currentHabitDayStart) <
       Duration(hours: graceHours);
 
-  var cursor = inGraceWindow && !completedSet.contains(currentHabitDay)
+  final anchor = inGraceWindow && !completedSet.contains(currentHabitDay)
       ? currentHabitDay.subtract(const Duration(days: 1))
       : currentHabitDay;
-  var streak = 0;
 
-  while (!cursor.isBefore(earliestCompletion)) {
-    if (completedSet.contains(cursor)) {
-      streak++;
-    } else if (!restSet.contains(cursor)) {
-      break;
-    }
-    cursor = cursor.subtract(const Duration(days: 1));
+  return _streakEndingAt(anchor, earliestCompletion, completedSet, restSet);
+}
+
+/// Returns the longest consecutive-day streak ever achieved across
+/// [completionDates], reusing the same [dayStartHour] bucketing and
+/// [restDays] bridging as [calculateCurrentStreak].
+///
+/// If [now] is provided, completions strictly after [now]'s habit-day are
+/// ignored. [graceHours] is validated for API parity with
+/// [calculateCurrentStreak].
+int bestStreakEver(
+  List<DateTime> completionDates, {
+  List<DateTime> restDays = const [],
+  DateTime? now,
+  int dayStartHour = 0,
+  int graceHours = 8,
+}) {
+  RangeError.checkValueInInterval(dayStartHour, 0, 23, 'dayStartHour');
+  RangeError.checkNotNegative(graceHours, 'graceHours');
+
+  if (completionDates.isEmpty) {
+    return 0;
   }
 
-  return streak;
+  var completedSet = completionDates
+      .map((date) => _habitDay(date, dayStartHour))
+      .toSet();
+  if (now != null) {
+    final capDay = _habitDay(now, dayStartHour);
+    completedSet = completedSet.where((d) => !d.isAfter(capDay)).toSet();
+    if (completedSet.isEmpty) {
+      return 0;
+    }
+  }
+
+  final restSet = restDays
+      .map((date) => _habitDay(date, dayStartHour))
+      .toSet();
+  final earliestCompletion = completedSet.reduce(
+    (earliest, date) => date.isBefore(earliest) ? date : earliest,
+  );
+
+  var best = 0;
+  for (final day in completedSet) {
+    // Only evaluate run endpoints (days whose successor is not also completed).
+    if (completedSet.contains(day.add(const Duration(days: 1)))) {
+      continue;
+    }
+    final length =
+        _streakEndingAt(day, earliestCompletion, completedSet, restSet);
+    if (length > best) {
+      best = length;
+    }
+  }
+  return best;
+}
+
+/// Returns the percentage (`0.0` to `100.0`) of non-rest habit-days in the
+/// inclusive window `[since, now]` that were completed.
+///
+/// Returns `0.0` if [since] is after [now] or if every day in the window is a
+/// rest day.
+double completionRate(
+  List<DateTime> completionDates,
+  List<DateTime> restDays, {
+  required DateTime since,
+  required DateTime now,
+  int dayStartHour = 0,
+}) {
+  RangeError.checkValueInInterval(dayStartHour, 0, 23, 'dayStartHour');
+
+  final startDay = _habitDay(since, dayStartHour);
+  final endDay = _habitDay(now, dayStartHour);
+  if (startDay.isAfter(endDay)) {
+    return 0.0;
+  }
+
+  final completedSet = completionDates
+      .map((date) => _habitDay(date, dayStartHour))
+      .toSet();
+  final restSet = restDays
+      .map((date) => _habitDay(date, dayStartHour))
+      .toSet();
+
+  var eligibleDays = 0;
+  var completedEligibleDays = 0;
+  for (var day = startDay;
+      !day.isAfter(endDay);
+      day = day.add(const Duration(days: 1))) {
+    if (restSet.contains(day)) {
+      continue;
+    }
+    eligibleDays++;
+    if (completedSet.contains(day)) {
+      completedEligibleDays++;
+    }
+  }
+
+  if (eligibleDays == 0) {
+    return 0.0;
+  }
+  return (completedEligibleDays / eligibleDays) * 100.0;
 }
 
 /// Streak and lifetime-completion milestone thresholds.
