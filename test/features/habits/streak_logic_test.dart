@@ -272,4 +272,78 @@ void main() {
       expect(calculateLevel(250), 5);
     });
   });
+
+  group('shouldCelebrate', () {
+    test('returns true when crossing exactly at 7, 21, 50, or 100', () {
+      expect(shouldCelebrate(6, 7), isTrue);
+      expect(shouldCelebrate(20, 21), isTrue);
+      expect(shouldCelebrate(49, 50), isTrue);
+      expect(shouldCelebrate(99, 100), isTrue);
+    });
+
+    test('returns false when staying below or already past a threshold', () {
+      expect(shouldCelebrate(0, 1), isFalse);
+      expect(shouldCelebrate(5, 6), isFalse);
+      expect(shouldCelebrate(7, 8), isFalse);
+      expect(shouldCelebrate(21, 22), isFalse);
+      expect(shouldCelebrate(50, 51), isFalse);
+      expect(shouldCelebrate(100, 101), isFalse);
+      expect(shouldCelebrate(7, 7), isFalse);
+      expect(shouldCelebrate(8, 7), isFalse);
+      expect(shouldCelebrate(7, 0), isFalse);
+    });
+
+    test('detects crossing even when jumping over a threshold', () {
+      expect(shouldCelebrate(6, 8), isTrue);
+      expect(shouldCelebrate(20, 25), isTrue);
+      expect(shouldCelebrate(48, 52), isTrue);
+      expect(shouldCelebrate(95, 105), isTrue);
+    });
+  });
+
+  group('celebrationMessage', () {
+    test('formats streak, level, and combined milestone messages with habit name',
+        () {
+      expect(
+        celebrationMessage(
+          habitName: 'Morning run',
+          previousStreak: 6,
+          newStreak: 7,
+          previousCompletions: 6,
+          newCompletions: 7,
+        ),
+        'Morning run: 7-day streak! 🔥 Level up — Level 2!',
+      );
+      expect(
+        celebrationMessage(
+          habitName: 'Morning run',
+          previousStreak: 6,
+          newStreak: 7,
+          previousCompletions: 10,
+          newCompletions: 11,
+        ),
+        'Morning run: 7-day streak! 🔥',
+      );
+      expect(
+        celebrationMessage(
+          habitName: 'Morning run',
+          previousStreak: 1,
+          newStreak: 2,
+          previousCompletions: 20,
+          newCompletions: 21,
+        ),
+        'Morning run: Level up — Level 3!',
+      );
+      expect(
+        celebrationMessage(
+          habitName: 'Morning run',
+          previousStreak: 7,
+          newStreak: 8,
+          previousCompletions: 10,
+          newCompletions: 11,
+        ),
+        isNull,
+      );
+    });
+  });
 }

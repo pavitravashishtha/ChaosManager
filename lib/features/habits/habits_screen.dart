@@ -7,6 +7,7 @@ import '../../contracts/task_contract.dart';
 import '../../data/database.dart';
 import 'habit_detail_screen.dart';
 import 'habits_repository.dart';
+import 'streak_logic.dart';
 
 class HabitsScreen extends ConsumerStatefulWidget {
   const HabitsScreen({super.key});
@@ -223,9 +224,55 @@ class _HabitTile extends ConsumerWidget {
           onChanged: todayTask == null
               ? null
               : (checked) {
-                  ref
-                      .read(habitsRepositoryProvider)
-                      .setTaskDone(todayTask!.id, checked ?? false);
+                  final task = todayTask!;
+                  final previousValue = task.done;
+                  final newValue = checked ?? false;
+                  final repo = ref.read(habitsRepositoryProvider);
+                  repo.setTaskDone(task.id, newValue);
+
+                  String? celebration;
+                  if (newValue && !previousValue) {
+                    final projectedTasks = [
+                      for (final t in tasks)
+                        if (t.id == task.id)
+                          TaskItem(
+                            id: t.id,
+                            title: t.title,
+                            done: true,
+                            date: t.date,
+                            habitId: t.habitId,
+                          )
+                        else
+                          t,
+                    ];
+                    final nextStats =
+                        habitStatsFor(habit, projectedTasks, now: now);
+                    celebration = celebrationMessage(
+                      habitName: habit.name,
+                      previousStreak: stats.streak,
+                      newStreak: nextStats.streak,
+                      previousCompletions: stats.totalDone,
+                      newCompletions: nextStats.totalDone,
+                    );
+                  }
+
+                  final messenger = ScaffoldMessenger.of(context);
+                  messenger.hideCurrentSnackBar();
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        celebration ??
+                            (newValue
+                                ? 'Marked "${habit.name}" done'
+                                : 'Unmarked "${habit.name}"'),
+                      ),
+                      action: SnackBarAction(
+                        label: 'Undo',
+                        onPressed: () =>
+                            repo.setTaskDone(task.id, previousValue),
+                      ),
+                    ),
+                  );
                 },
         ),
         title: Text(
