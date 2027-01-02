@@ -19,17 +19,20 @@ class _SchedulerScreenState extends ConsumerState<SchedulerScreen> {
 
   Plan? _plan;
   int _withoutEstimate = 0;
+  int _missedMinutes = 0;
 
   DriftSchedule get _schedule => DriftSchedule(ref.read(databaseProvider));
 
   Future<void> _propose() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final input = await _schedule.load(today);
+    final input =
+        await _schedule.load(today, nowMinute: now.hour * 60 + now.minute);
     if (!mounted) return;
 
     setState(() {
       _withoutEstimate = input.withoutEstimate;
+      _missedMinutes = input.missed.values.fold(0, (sum, m) => sum + m);
       _plan = makePlan(
         input.tasks,
         today: today,
@@ -43,7 +46,12 @@ class _SchedulerScreenState extends ConsumerState<SchedulerScreen> {
   Future<void> _approve(Plan plan) async {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _plan = null); // Stops a second tap saving it twice.
-    await _schedule.save(plan.sessions);
+    final now = DateTime.now();
+    await _schedule.save(
+      plan.sessions,
+      today: DateTime(now.year, now.month, now.day),
+      nowMinute: now.hour * 60 + now.minute,
+    );
     messenger.showSnackBar(const SnackBar(content: Text('Plan saved')));
   }
 
@@ -93,6 +101,8 @@ class _SchedulerScreenState extends ConsumerState<SchedulerScreen> {
           FilledButton(onPressed: _propose, child: const Text('Propose plan')),
           if (plan != null) ...[
             const SizedBox(height: 16),
+            if (_missedMinutes > 0)
+              Text('Missed minutes to plan again: $_missedMinutes'),
             if (_withoutEstimate > 0)
               Text('Tasks left out for lack of an estimate: '
                   '$_withoutEstimate'),

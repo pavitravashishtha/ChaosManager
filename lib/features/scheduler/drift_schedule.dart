@@ -9,6 +9,7 @@ typedef ScheduleInput = ({
   Map<DateTime, int> busy,
   int withoutEstimate,
   List<TimedSession> booked,
+  Map<String, int> missed,
 });
 
 /// One of the person's habits. [minutes] and [start] are null until set.
@@ -31,14 +32,34 @@ class DriftSchedule {
 
   final AppDatabase _db;
 
-  Future<ScheduleInput> load(DateTime today) async {
+  /// An unticked session whose day, or time today, has passed.
+  bool _isMissed(Task s, DateTime today, int nowMinute) {
+    if (s.done || s.parentId == null || s.scheduledDate == null) return false;
+    if (s.scheduledDate!.isBefore(today)) return true;
+
+    final start = s.startMinute;
+    return s.scheduledDate == today &&
+        start != null &&
+        start + (s.estimateMinutes ?? 0) <= nowMinute;
+  }
+
+  /// Minutes of missed sessions are planned again.
+  Future<ScheduleInput> load(DateTime today, {int nowMinute = 0}) async {
     final rows = await (_db.select(_db.tasks)
           ..where((t) => t.deleted.equals(false)))
         .get();
-    final sessions = rows
-        .where((t) => t.parentId != null && t.scheduledDate != null)
-        .toList();
-    // Sessions keep their time. Only the minutes not yet in a session are left.
+    final missed = <String, int>{};
+    final sessions = <Task>[];
+    for (final t in rows) {
+      if (t.parentId == null || t.scheduledDate == null) continue;
+      if (_isMissed(t, today, nowMinute)) {
+        missed[t.parentId!] =
+            (missed[t.parentId!] ?? 0) + (t.estimateMinutes ?? 0);
+      } else {
+        sessions.add(t);
+      }
+    }
+    // Other sessions keep their time. Only the minutes not yet in a session are left.
     final planned = <String, int>{};
     for (final s in sessions) {
       planned[s.parentId!] =
@@ -73,6 +94,7 @@ class DriftSchedule {
       ],
       busy: busy,
       withoutEstimate: open.where((t) => t.estimateMinutes == null).length,
+      missed: missed,
       booked: [
         for (final s in sessions)
           if (s.startMinute != null && !s.done)
@@ -82,8 +104,33 @@ class DriftSchedule {
     );
   }
 
-  /// Call this only after the user approves the plan.
-  Future<void> save(List<Session> sessions) => _db.transaction(() async {
+  /// Removes the missed sessions of tasks that now have a new plan.
+  Future<void> _removeMissed(
+      Set<String> taskIds, DateTime today, int nowMinute) async {
+    final rows = await (_db.select(_db.tasks)
+          ..where((t) => t.deleted.equals(false) & t.parentId.isIn(taskIds)))
+        .get();
+    final ids = [
+      for (final t in rows)
+        if (_isMissed(t, today, nowMinute)) t.id,
+    ];
+    await (_db.update(_db.tasks)..where((t) => t.id.isIn(ids))).write(
+      TasksCompanion(
+        deleted: const Value(true),
+        updatedAt: Value(DateTime.now().toUtc()),
+      ),
+    );
+  }
+
+  /// Call this only after the user approves the plan. If [today] is given,
+  /// missed sessions of the planned tasks are replaced.
+  Future<void> save(List<Session> sessions,
+          {DateTime? today, int nowMinute = 0}) =>
+      _db.transaction(() async {
+        if (today != null) {
+          await _removeMissed(
+              {for (final s in sessions) s.taskId}, today, nowMinute);
+        }
         for (final s in sessions) {
           await _db.into(_db.tasks).insert(TasksCompanion.insert(
                 title: s.title,
@@ -96,8 +143,15 @@ class DriftSchedule {
 
   /// Saves an approved timed plan. Habits have their own tasks, so their
   /// sessions are not saved.
-  Future<void> saveTimed(List<TimedSession> sessions) =>
+  Future<void> saveTimed(List<TimedSession> sessions,
+          {DateTime? today, int nowMinute = 0}) =>
       _db.transaction(() async {
+        if (today != null) {
+          await _removeMissed({
+            for (final s in sessions)
+              if (!s.isHabit) s.taskId,
+          }, today, nowMinute);
+        }
         for (final s in sessions.where((s) => !s.isHabit)) {
           await _db.into(_db.tasks).insert(TasksCompanion.insert(
                 title: s.title,

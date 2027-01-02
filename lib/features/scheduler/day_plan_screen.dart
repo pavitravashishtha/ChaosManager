@@ -81,12 +81,21 @@ class _DayPlanScreenState extends ConsumerState<DayPlanScreen> {
     return DateTime(now.year, now.month, now.day);
   }
 
+  int get _nowMinute {
+    final now = DateTime.now();
+    return now.hour * 60 + now.minute;
+  }
+
+  /// Minutes per task that were scheduled but not done.
+  Map<String, int> _missed = {};
+
   Future<void> _loadTasks() async {
-    final input = await _store.load(_today);
+    final input = await _store.load(_today, nowMinute: _nowMinute);
     if (!mounted) return;
 
     setState(() {
       _tasks = input.tasks;
+      _missed = input.missed;
       _chosen.retainAll(input.tasks.map((t) => t.id));
       _plan = null;
     });
@@ -111,13 +120,14 @@ class _DayPlanScreenState extends ConsumerState<DayPlanScreen> {
   }
 
   Future<void> _propose() async {
-    final input = await _store.load(_today);
+    final input = await _store.load(_today, nowMinute: _nowMinute);
     final habits = await _store.loadHabits(_today);
     if (!mounted) return;
 
     final now = DateTime.now();
     setState(() {
       _tasks = input.tasks;
+      _missed = input.missed;
       _habits = habits;
       _plan = planDays(
         _tasks.where((t) => _chosen.contains(t.id)).toList(),
@@ -141,7 +151,8 @@ class _DayPlanScreenState extends ConsumerState<DayPlanScreen> {
   Future<void> _approve(DayPlan plan) async {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _plan = null); // Stops a second tap saving it twice.
-    await _store.saveTimed(plan.sessions);
+    await _store.saveTimed(plan.sessions,
+        today: _today, nowMinute: _nowMinute);
     await _loadTasks();
     messenger.showSnackBar(const SnackBar(content: Text('Plan saved')));
   }
@@ -271,7 +282,11 @@ class _DayPlanScreenState extends ConsumerState<DayPlanScreen> {
             CheckboxListTile(
               controlAffinity: ListTileControlAffinity.leading,
               title: Text(t.title),
-              subtitle: Text('${t.minutes} min'),
+              subtitle: Text(
+                _missed.containsKey(t.id)
+                    ? '${t.minutes} min · includes ${_missed[t.id]} missed'
+                    : '${t.minutes} min',
+              ),
               value: _chosen.contains(t.id),
               onChanged: (on) => _change(
                 () => on == true ? _chosen.add(t.id) : _chosen.remove(t.id),

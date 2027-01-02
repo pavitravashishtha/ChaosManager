@@ -102,4 +102,43 @@ void main() {
 
     expect(await schedule.loadHabits(today), isEmpty);
   });
+
+  test('a missed session is planned again and replaced on approval', () async {
+    final essay = await db.into(db.tasks).insertReturning(
+          TasksCompanion.insert(
+            title: 'Essay',
+            estimateMinutes: const Value(60),
+          ),
+        );
+    final yesterday = DateTime(2027, 1, 3);
+    await schedule.save([Session(essay.id, 'Essay', yesterday, 60)]);
+
+    final input = await schedule.load(today);
+    expect(input.tasks.single.minutes, 60);
+    expect(input.missed, {essay.id: 60});
+
+    // Loading alone changes nothing.
+    final live = db.select(db.tasks)..where((t) => t.deleted.equals(false));
+    expect(await live.get(), hasLength(2));
+
+    await schedule.save([Session(essay.id, 'Essay', today, 60)], today: today);
+
+    final sessions = (await live.get()).where((t) => t.parentId == essay.id);
+    expect(sessions.single.scheduledDate, today);
+  });
+
+  test('a session is missed once its time today has passed', () async {
+    final essay = await db.into(db.tasks).insertReturning(
+          TasksCompanion.insert(
+            title: 'Essay',
+            estimateMinutes: const Value(60),
+          ),
+        );
+    await schedule.saveTimed([TimedSession(essay.id, 'Essay', today, 900, 60)]);
+
+    expect((await schedule.load(today, nowMinute: 930)).tasks, isEmpty);
+    final later = await schedule.load(today, nowMinute: 960);
+    expect(later.tasks.single.minutes, 60);
+    expect(later.booked, isEmpty);
+  });
 }
