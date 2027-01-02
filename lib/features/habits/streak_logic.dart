@@ -159,11 +159,9 @@ int bestStreakEver(
 }
 
 /// Returns the percentage (`0.0` to `100.0`) of non-rest habit-days in the
-/// inclusive window `[since, now]` that were completed.
-///
-/// Returns `0.0` if [since] is after [now] or if every day in the window is a
-/// rest day.
-double completionRate(
+/// inclusive window `[since, now]` that were completed, or `null` if [since]
+/// is after [now] or every day in the window is a rest day (nothing was due).
+double? completionRate(
   List<DateTime> completionDates,
   List<DateTime> restDays, {
   required DateTime since,
@@ -175,7 +173,7 @@ double completionRate(
   final startDay = _habitDay(since, dayStartHour);
   final endDay = _habitDay(now, dayStartHour);
   if (startDay.isAfter(endDay)) {
-    return 0.0;
+    return null;
   }
 
   final completedSet = completionDates
@@ -200,7 +198,7 @@ double completionRate(
   }
 
   if (eligibleDays == 0) {
-    return 0.0;
+    return null;
   }
   return (completedEligibleDays / eligibleDays) * 100.0;
 }

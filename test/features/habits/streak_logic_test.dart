@@ -413,7 +413,7 @@ void main() {
       );
     });
 
-    test('handles 0%, 100%, all-rest, and empty windows safely', () {
+    test('returns null for all-rest or empty windows, 0.0 for missed days', () {
       final since = DateTime(2026, 12, 29);
       final now = DateTime(2026, 12, 31, 12, 0);
       final allDays = [
@@ -424,10 +424,10 @@ void main() {
 
       expect(completionRate([], [], since: since, now: now), 0.0);
       expect(completionRate(allDays, [], since: since, now: now), 100.0);
-      expect(completionRate([], allDays, since: since, now: now), 0.0);
+      expect(completionRate([], allDays, since: since, now: now), isNull);
       expect(
         completionRate(allDays, [], since: now, now: since),
-        0.0,
+        isNull,
       );
     });
   });

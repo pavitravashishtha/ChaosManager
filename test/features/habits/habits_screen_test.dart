@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +8,7 @@ import 'package:planner/contracts/task_provider.dart';
 import 'package:planner/data/database.dart';
 import 'package:planner/data/database_provider.dart';
 import 'package:planner/features/habits/habit_detail_screen.dart';
+import 'package:planner/features/habits/habits_repository.dart';
 import 'package:planner/features/habits/habits_screen.dart';
 
 AppDatabase _createMemoryDb() {
@@ -372,6 +373,64 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(HabitDetailScreen), findsOneWidget);
       expect(find.text('Completed: 1  •  Missed: 0  •  Rest: 0'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(Duration.zero);
+    });
+
+    testWidgets(
+        'midnight reset timer ensures a new day task while HabitsScreen stays mounted',
+        (tester) async {
+      final db = _createMemoryDb();
+      final fakeTasks = FakeTasks();
+      var fakeNow = DateTime(2026, 12, 30, 23, 59, 30);
+
+      await db.into(db.habits).insert(
+            HabitsCompanion.insert(
+              id: const Value('h-midnight'),
+              name: 'Stretch',
+              startDate: DateTime(2026, 12, 30),
+            ),
+          );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWith((ref) {
+              ref.onDispose(db.close);
+              return db;
+            }),
+            taskContractProvider.overrideWithValue(fakeTasks),
+            habitClockProvider.overrideWithValue(() => fakeNow),
+          ],
+          child: const MaterialApp(home: HabitsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Mark Dec 30 done.
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      expect(find.text('Streak: 1  •  Level 1'), findsOneWidget);
+      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+
+      // Advance simulated clock across midnight without unmounting HabitsScreen.
+      fakeNow = DateTime(2026, 12, 31, 0, 0, 30);
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+
+      // Timer fired ensureTodayInstance for Dec 31 and rebuilt the tile:
+      // checkbox is now enabled & unchecked for Dec 31, while streak 1 holds
+      // inside the grace window.
+      final dec31Checkbox = tester.widget<Checkbox>(find.byType(Checkbox));
+      expect(dec31Checkbox.onChanged, isNotNull);
+      expect(dec31Checkbox.value, isFalse);
+      expect(find.text('Streak: 1  •  Level 1'), findsOneWidget);
+
+      // Ticking the new Dec 31 task increases streak to 2.
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      expect(find.text('Streak: 2  •  Level 1'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pump(Duration.zero);

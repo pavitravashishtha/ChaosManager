@@ -36,13 +36,17 @@ List<Habit> habitsNeedingEnsure(
 bool hasCalendarDayChanged(DateTime previous, DateTime now) =>
     _dateOnly(previous) != _dateOnly(now);
 
+/// Clock source for Habits logic and UI; override in tests for deterministic
+/// time control across midnight boundaries.
+final habitClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
 /// Watches all active (non-deleted, non-archived) habits from Drift.
 ///
 /// A habit with `endDate` on or before today is treated as archived and
 /// excluded from the default list.
 final habitsStreamProvider = StreamProvider<List<Habit>>((ref) {
   final db = ref.watch(databaseProvider);
-  final today = _dateOnly(DateTime.now());
+  final today = _dateOnly(ref.watch(habitClockProvider)());
   return (db.select(db.habits)
         ..where(
           (h) =>
@@ -56,7 +60,7 @@ final habitsStreamProvider = StreamProvider<List<Habit>>((ref) {
 /// Watches archived (non-deleted, `endDate <= today`) habits from Drift.
 final archivedHabitsStreamProvider = StreamProvider<List<Habit>>((ref) {
   final db = ref.watch(databaseProvider);
-  final today = _dateOnly(DateTime.now());
+  final today = _dateOnly(ref.watch(habitClockProvider)());
   return (db.select(db.habits)
         ..where(
           (h) =>
@@ -240,7 +244,7 @@ class HabitsRepository {
 typedef HabitSummaryStats = ({
   int currentStreak,
   int bestStreak,
-  double completionRate30Days,
+  double? completionRate30Days,
   int totalCompletions,
 });
 
