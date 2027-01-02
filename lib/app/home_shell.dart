@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../features/expenses/expenses_screen.dart';
 import '../features/habits/habits_screen.dart';
 import '../features/tasks/tasks_screen.dart';
+import '../features/scheduler/day_plan_screen.dart';
 
 /// Navigation: bottom bar on phones, side rail on wide windows.
 class HomeShell extends StatefulWidget {
@@ -15,9 +16,19 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
 
-  static const _screens = [TasksScreen(), HabitsScreen(), ExpensesScreen()];
-  static const _labels = ['Tasks', 'Habits', 'Expenses'];
-  static const _icons = [Icons.check_circle, Icons.repeat, Icons.wallet];
+  static const _screens = [
+    TasksScreen(),
+    HabitsScreen(),
+    ExpensesScreen(),
+    DayPlanScreen(),
+  ];
+  static const _labels = ['Tasks', 'Habits', 'Expenses', 'Plan'];
+  static const _icons = [
+    Icons.check_circle,
+    Icons.repeat,
+    Icons.wallet,
+    Icons.calendar_today,
+  ];
 
   void _select(int i) => setState(() => _index = i);
 
