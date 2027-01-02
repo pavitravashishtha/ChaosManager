@@ -72,4 +72,34 @@ void main() {
     expect(input.booked.single.start, 900);
     expect(await db.select(db.tasks).get(), hasLength(2));
   });
+
+  test('a habit time is saved and done days are read', () async {
+    final gym = await db.into(db.habits).insertReturning(
+          HabitsCompanion.insert(name: 'Gym', startDate: today),
+        );
+    await db.into(db.tasks).insert(TasksCompanion.insert(
+          title: 'Gym',
+          habitId: Value(gym.id),
+          scheduledDate: Value(today),
+          done: const Value(true),
+        ));
+
+    await schedule.setHabitTime(gym.id, 17 * 60, 45);
+
+    final habit = (await schedule.loadHabits(today)).single;
+    expect(habit.start, 1020);
+    expect(habit.minutes, 45);
+    expect(habit.weekdays, {1, 2, 3, 4, 5, 6, 7});
+    expect(habit.doneDays, {today});
+  });
+
+  test('archived habits are left out', () async {
+    await db.into(db.habits).insert(HabitsCompanion.insert(
+          name: 'Old',
+          startDate: DateTime(2026, 12, 1),
+          endDate: Value(today),
+        ));
+
+    expect(await schedule.loadHabits(today), isEmpty);
+  });
 }

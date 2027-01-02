@@ -122,4 +122,13 @@ void main() {
 
     expect(plan.sessions.single.start, 16 * 60 + 10);
   });
+
+  test('a ticked or ended habit gets no time', () {
+    final plan = planDays([], slots, date: monday, habits: [
+      PlannedHabit('done', 'Done', 30, 17 * 60, doneDays: {monday}),
+      PlannedHabit('ended', 'Ended', 30, 18 * 60, until: DateTime(2027, 1, 3)),
+    ]);
+
+    expect(plan.sessions, isEmpty);
+  });
 }

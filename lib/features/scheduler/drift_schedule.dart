@@ -11,6 +11,18 @@ typedef ScheduleInput = ({
   List<TimedSession> booked,
 });
 
+/// One of the person's habits. [minutes] and [start] are null until set.
+typedef ScheduleHabit = ({
+  String id,
+  String name,
+  int? minutes,
+  int? start,
+  Set<int> weekdays,
+  DateTime from,
+  DateTime? until,
+  Set<DateTime> doneDays,
+});
+
 /// Reads what the scheduler needs and saves an approved plan.
 ///
 /// Each session is saved as a dated subtask of its task.
@@ -96,6 +108,55 @@ class DriftSchedule {
               ));
         }
       });
+
+  /// Habits that are not deleted or archived.
+  Future<List<ScheduleHabit>> loadHabits(DateTime today) async {
+    final habits = await (_db.select(_db.habits)
+          ..where((h) =>
+              h.deleted.equals(false) &
+              (h.endDate.isNull() | h.endDate.isBiggerThanValue(today)))
+          ..orderBy([(h) => OrderingTerm(expression: h.name)]))
+        .get();
+    final done = await (_db.select(_db.tasks)
+          ..where((t) =>
+              t.deleted.equals(false) &
+              t.done.equals(true) &
+              t.habitId.isNotNull()))
+        .get();
+    DateTime dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+    return [
+      for (final h in habits)
+        (
+          id: h.id,
+          name: h.name,
+          minutes: h.targetMinutes,
+          start: h.startMinute,
+          // Stored as digits, "1" for Monday to "7" for Sunday.
+          weekdays: {
+            for (var d = 1; d <= 7; d++)
+              if (h.weekdays.contains('$d')) d,
+          },
+          from: dayOnly(h.startDate),
+          until: h.endDate == null ? null : dayOnly(h.endDate!),
+          doneDays: {
+            for (final t in done)
+              if (t.habitId == h.id && t.scheduledDate != null)
+                t.scheduledDate!,
+          },
+        ),
+    ];
+  }
+
+  /// Saves the preferred start time and duration on the habit itself.
+  Future<void> setHabitTime(String habitId, int start, int minutes) async {
+    final query = _db.update(_db.habits)..where((h) => h.id.equals(habitId));
+    await query.write(HabitsCompanion(
+      startMinute: Value(start),
+      targetMinutes: Value(minutes),
+      updatedAt: Value(DateTime.now().toUtc()),
+    ));
+  }
 
   /// The table has one row for each day. Rows with the same name and times
   /// are shown as one slot.

@@ -4,11 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/database_provider.dart';
 import 'day_planner.dart';
 import 'drift_schedule.dart';
+import 'habit_time_dialog.dart';
 import 'scheduler.dart';
 import 'scheduler_screen.dart';
 import 'slot_dialog.dart';
 
-/// A timed plan for your day. Habit times are not saved yet.
+/// A timed plan for your day.
 class DayPlanScreen extends ConsumerStatefulWidget {
   const DayPlanScreen({super.key});
 
@@ -18,17 +19,42 @@ class DayPlanScreen extends ConsumerStatefulWidget {
 
 class _DayPlanScreenState extends ConsumerState<DayPlanScreen> {
   final _slots = <FixedSlot>[];
-  final _habits = <PlannedHabit>[];
+  List<ScheduleHabit> _habits = [];
   final _chosen = <String>{};
   List<ScheduleTask> _tasks = [];
   DayPlan? _plan;
-  int _nextHabit = 0;
 
   @override
   void initState() {
     super.initState();
     _loadTasks();
     _loadSlots();
+    _loadHabits();
+  }
+
+  Future<void> _loadHabits() async {
+    final habits = await _store.loadHabits(_today);
+    if (!mounted) return;
+
+    setState(() {
+      _habits = habits;
+      _plan = null;
+    });
+  }
+
+  Future<void> _setHabitTime(ScheduleHabit habit) async {
+    final time = await showDialog<HabitTime>(
+      context: context,
+      builder: (_) => HabitTimeDialog(
+        name: habit.name,
+        start: habit.start,
+        minutes: habit.minutes,
+      ),
+    );
+    if (!mounted || time == null) return;
+
+    await _store.setHabitTime(habit.id, time.start, time.minutes);
+    await _loadHabits();
   }
 
   DriftSchedule get _store => DriftSchedule(ref.read(databaseProvider));
@@ -72,38 +98,41 @@ class _DayPlanScreenState extends ConsumerState<DayPlanScreen> {
         _plan = null;
       });
 
-  Future<void> _add({required bool isHabit}) async {
+  Future<void> _addSlot() async {
     final input = await showDialog<SlotInput>(
       context: context,
-      builder: (_) => SlotDialog(isHabit: isHabit),
+      builder: (_) => const SlotDialog(),
     );
     if (!mounted || input == null) return;
 
-    if (!isHabit) {
-      await _store.addSlot(FixedSlot(input.title, input.start, input.end,
-          weekdays: input.days));
-      await _loadSlots();
-      return;
-    }
-
-    _change(() => _habits.add(PlannedHabit('habit${_nextHabit++}', input.title,
-        input.minutes, input.start,
-        weekdays: input.days)));
+    await _store.addSlot(
+        FixedSlot(input.title, input.start, input.end, weekdays: input.days));
+    await _loadSlots();
   }
 
   Future<void> _propose() async {
     final input = await _store.load(_today);
+    final habits = await _store.loadHabits(_today);
     if (!mounted) return;
 
     final now = DateTime.now();
     setState(() {
       _tasks = input.tasks;
+      _habits = habits;
       _plan = planDays(
         _tasks.where((t) => _chosen.contains(t.id)).toList(),
         _slots,
         date: now,
         fromMinute: now.hour * 60 + now.minute,
-        habits: _habits,
+        habits: [
+          for (final h in habits)
+            if (h.start != null && h.minutes != null)
+              PlannedHabit(h.id, h.name, h.minutes!, h.start!,
+                  weekdays: h.weekdays,
+                  from: h.from,
+                  until: h.until,
+                  doneDays: h.doneDays),
+        ],
         booked: input.booked,
       );
     });
@@ -178,7 +207,7 @@ class _DayPlanScreenState extends ConsumerState<DayPlanScreen> {
       for (final h in plan.skippedHabits)
         ListTile(
           leading: const Icon(Icons.warning_amber),
-          title: Text(_habits.firstWhere((x) => x.id == h.habitId).title),
+          title: Text(_habits.firstWhere((x) => x.id == h.habitId).name),
           subtitle: Text('No room on ${dates.formatMediumDate(h.day)}'),
         ),
     ];
@@ -210,7 +239,7 @@ class _DayPlanScreenState extends ConsumerState<DayPlanScreen> {
           _heading(
             'Fixed slots',
             action: TextButton(
-              onPressed: () => _add(isHabit: false),
+              onPressed: _addSlot,
               child: const Text('Add slot'),
             ),
           ),
@@ -220,19 +249,20 @@ class _DayPlanScreenState extends ConsumerState<DayPlanScreen> {
               '${clock(s.start)}–${clock(s.end)} · ${_days(s.weekdays)}',
               () => _removeSlot(s),
             ),
-          _heading(
-            'Habits',
-            action: TextButton(
-              onPressed: () => _add(isHabit: true),
-              child: const Text('Add habit time'),
-            ),
-          ),
+          _heading('Habits'),
+          if (_habits.isEmpty)
+            const Text('Add habits on the Habits tab to see them here.'),
           for (final h in _habits)
-            _entry(
-              h.title,
-              '${clock(h.preferredStart)} · ${h.minutes} min · '
-              '${_days(h.weekdays)}',
-              () => _change(() => _habits.remove(h)),
+            ListTile(
+              title: Text(h.name),
+              subtitle: Text(
+                h.start == null || h.minutes == null
+                    ? 'Not planned until you set a time'
+                    : '${clock(h.start!)} · ${h.minutes} min · '
+                        '${_days(h.weekdays)}',
+              ),
+              trailing: const Icon(Icons.schedule),
+              onTap: () => _setHabitTime(h),
             ),
           _heading('Tasks'),
           if (_tasks.isEmpty)

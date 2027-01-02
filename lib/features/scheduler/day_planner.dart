@@ -25,15 +25,31 @@ class FixedSlot {
 /// A habit that wants the same time on each of its days.
 class PlannedHabit {
   const PlannedHabit(this.id, this.title, this.minutes, this.preferredStart,
-      {this.weekdays = const {1, 2, 3, 4, 5, 6, 7}});
+      {this.weekdays = const {1, 2, 3, 4, 5, 6, 7},
+      this.from,
+      this.until,
+      this.doneDays = const {}});
 
   final String id;
   final String title;
   final int minutes;
   final int preferredStart;
 
+  /// The first and last day the habit runs. null means no limit.
+  final DateTime? from;
+  final DateTime? until;
+
+  /// Days already ticked, which need no time.
+  final Set<DateTime> doneDays;
+
   /// The days it is due, 1 (Monday) to 7 (Sunday).
   final Set<int> weekdays;
+
+  bool dueOn(DateTime day) =>
+      weekdays.contains(day.weekday) &&
+      !doneDays.contains(day) &&
+      (from == null || !day.isBefore(from!)) &&
+      (until == null || !day.isAfter(until!));
 }
 
 typedef Gap = ({int start, int end});
@@ -168,7 +184,7 @@ DayPlan planDays(
     }
 
     for (final habit in byTime) {
-      if (!habit.weekdays.contains(day.weekday)) continue;
+      if (!habit.dueOn(day)) continue;
       final start = _nearestStart(gaps, habit.minutes, habit.preferredStart);
       if (start == null) {
         skipped.add((habitId: habit.id, day: day));

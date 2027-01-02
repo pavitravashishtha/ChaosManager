@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -11,15 +10,12 @@ typedef SlotInput = ({
   String title,
   int start,
   int end,
-  int minutes,
   Set<int> days,
 });
 
-/// Asks for a fixed slot, or for a habit's time if [isHabit] is true.
+/// Asks for a fixed slot.
 class SlotDialog extends StatefulWidget {
-  const SlotDialog({super.key, this.isHabit = false});
-
-  final bool isHabit;
+  const SlotDialog({super.key});
 
   @override
   State<SlotDialog> createState() => _SlotDialogState();
@@ -27,7 +23,6 @@ class SlotDialog extends StatefulWidget {
 
 class _SlotDialogState extends State<SlotDialog> {
   final _title = TextEditingController();
-  final _minutes = TextEditingController(text: '30');
   final _days = {1, 2, 3, 4, 5, 6, 7};
   int _start = 9 * 60;
   int _end = 10 * 60;
@@ -36,7 +31,6 @@ class _SlotDialogState extends State<SlotDialog> {
   @override
   void dispose() {
     _title.dispose();
-    _minutes.dispose();
     super.dispose();
   }
 
@@ -52,9 +46,7 @@ class _SlotDialogState extends State<SlotDialog> {
 
   void _save() {
     final title = _title.text.trim();
-    final minutes = int.tryParse(_minutes.text) ?? 0;
-    final badTime = widget.isHabit ? minutes == 0 : _start == _end;
-    if (title.isEmpty || _days.isEmpty || badTime) {
+    if (title.isEmpty || _days.isEmpty || _start == _end) {
       setState(() => _error = 'Enter a name, a valid time and at least a day.');
       return;
     }
@@ -63,7 +55,6 @@ class _SlotDialogState extends State<SlotDialog> {
       title: title,
       start: _start,
       end: _end,
-      minutes: minutes,
       days: _days,
     );
     Navigator.pop(context, input);
@@ -74,7 +65,7 @@ class _SlotDialogState extends State<SlotDialog> {
     final error = _error;
 
     return AlertDialog(
-      title: Text(widget.isHabit ? 'Habit time' : 'Fixed slot'),
+      title: const Text('Fixed slot'),
       content: SizedBox(
         width: 360,
         child: SingleChildScrollView(
@@ -88,26 +79,12 @@ class _SlotDialogState extends State<SlotDialog> {
               ),
               TextButton(
                 onPressed: () => _pick(_start, (v) => _start = v),
-                child: Text(
-                  '${widget.isHabit ? 'Preferred time' : 'Starts'}: '
-                  '${clock(_start)}',
-                ),
+                child: Text('Starts: ${clock(_start)}'),
               ),
-              if (widget.isHabit)
-                TextField(
-                  controller: _minutes,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(3),
-                  ],
-                  decoration: const InputDecoration(labelText: 'Minutes'),
-                )
-              else
-                TextButton(
-                  onPressed: () => _pick(_end, (v) => _end = v),
-                  child: Text('Ends: ${clock(_end)}'),
-                ),
+              TextButton(
+                onPressed: () => _pick(_end, (v) => _end = v),
+                child: Text('Ends: ${clock(_end)}'),
+              ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
