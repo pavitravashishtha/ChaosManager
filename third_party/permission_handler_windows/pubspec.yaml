@@ -1,0 +1,5 @@
+name: permission_handler_windows
+version: 0.2.1
+publish_to: none
+environment:
+  sdk: ^3.0.0
