@@ -35,11 +35,8 @@ class CoffeeSpacing {
 
 /// Builds every TextTheme in this file.
 ///
-/// Both families default to null, meaning a serif fallback for headlines and
-/// the platform default for body text. To use the real fonts later, pass
-/// `GoogleFonts.cormorantGaramond().fontFamily` and
-/// `GoogleFonts.inter().fontFamily` in [_textTheme] below (the only call
-/// site). Nothing else in this file needs to change.
+/// Both families default to null (serif fallback for headlines, platform
+/// default for body). [_textTheme] below passes the bundled font families.
 TextTheme _coffeeTextTheme(
   TextTheme base, {
   String? headlineFamily,
@@ -76,8 +73,8 @@ TextTheme _coffeeTextTheme(
 /// The single place the font families are chosen.
 TextTheme _textTheme(Brightness brightness) => _coffeeTextTheme(
       ThemeData(brightness: brightness).textTheme,
-      // headlineFamily: GoogleFonts.cormorantGaramond().fontFamily,
-      // bodyFamily: GoogleFonts.inter().fontFamily,
+      headlineFamily: 'Cormorant Garamond',
+      bodyFamily: 'Inter',
     );
 
 ThemeData _build(ColorScheme scheme, {required Color scaffold}) {
