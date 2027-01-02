@@ -121,9 +121,30 @@ ThemeData _build(ColorScheme scheme, {required Color scaffold}) {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(shape: compact),
     ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: scheme.secondary,
+        shape: compact,
+      ),
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: scheme.secondary,
+      foregroundColor: scheme.onSecondary,
+    ),
     inputDecorationTheme: InputDecorationTheme(
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(CoffeeRadii.compact),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(CoffeeRadii.compact),
+        borderSide: BorderSide(color: scheme.secondary, width: 2),
+      ),
+      floatingLabelStyle: WidgetStateTextStyle.resolveWith(
+        (states) => TextStyle(
+          color: states.contains(WidgetState.focused)
+              ? scheme.secondary
+              : scheme.onSurfaceVariant,
+        ),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
