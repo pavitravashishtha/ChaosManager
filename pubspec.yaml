@@ -97,3 +97,9 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+
+
+dependency_overrides:
+  permission_handler_windows:
+    path: third_party/permission_handler_windows
